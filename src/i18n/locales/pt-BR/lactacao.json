@@ -103,5 +103,56 @@
     "name": "Nome",
     "breed": "Raça",
     "seeMore": "Ver Mais"
+  },
+  "v2": {
+    "turno": {
+      "manha": "Manhã",
+      "tarde": "Tarde"
+    },
+    "filtro": {
+      "falta": "Falta",
+      "feitas": "Feitas",
+      "pertoDeSecar": "Perto de secar",
+      "secas": "Secas"
+    },
+    "quando": {
+      "hojeM": "Hoje de manhã",
+      "hojeT": "Hoje à tarde",
+      "ontemM": "Ontem de manhã",
+      "ontemT": "Ontem à tarde",
+      "dataM": "{{data}} de manhã",
+      "dataT": "{{data}} à tarde"
+    },
+    "linha": {
+      "ultima": "{{quando}}: {{litros}}",
+      "semOrdenha": "Ainda sem ordenha",
+      "secarAte": "Secar até {{data}}",
+      "secouCom_one": "Secou com {{count}} dia",
+      "secouCom_other": "Secou com {{count}} dias",
+      "secouSemDias": "Secou",
+      "dias_one": "{{count}} dia",
+      "dias_other": "{{count}} dias",
+      "feita": "{{turno}}: {{litros}}",
+      "direitaFeita": "{{litros}} · {{hora}}"
+    },
+    "resumo": {
+      "turnoManha": "Manhã de hoje",
+      "turnoTarde": "Tarde de hoje",
+      "feitasDe": "{{feitas}} de {{total}}",
+      "tanque": "No tanque",
+      "coleta": "Coleta: {{industria}} · {{litros}}"
+    },
+    "envio": {
+      "pendente": "Salvo no celular, ainda não enviado",
+      "enviado": "Já está no sistema",
+      "falhou": "Não foi enviado. Toque para tentar de novo"
+    },
+    "desfazer": {
+      "acao": "DESFAZER"
+    },
+    "botaoMais": {
+      "abrir": "Abrir opções",
+      "fechar": "Fechar opções"
+    }
   }
 }

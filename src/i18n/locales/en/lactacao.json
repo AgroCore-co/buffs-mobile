@@ -103,5 +103,56 @@
     "name": "Name",
     "breed": "Breed",
     "seeMore": "See More"
+  },
+  "v2": {
+    "turno": {
+      "manha": "Morning",
+      "tarde": "Afternoon"
+    },
+    "filtro": {
+      "falta": "To do",
+      "feitas": "Done",
+      "pertoDeSecar": "Close to drying",
+      "secas": "Dry"
+    },
+    "quando": {
+      "hojeM": "This morning",
+      "hojeT": "This afternoon",
+      "ontemM": "Yesterday morning",
+      "ontemT": "Yesterday afternoon",
+      "dataM": "{{data}} morning",
+      "dataT": "{{data}} afternoon"
+    },
+    "linha": {
+      "ultima": "{{quando}}: {{litros}}",
+      "semOrdenha": "No milking yet",
+      "secarAte": "Dry off by {{data}}",
+      "secouCom_one": "Dried off at {{count}} day",
+      "secouCom_other": "Dried off at {{count}} days",
+      "secouSemDias": "Dried off",
+      "dias_one": "{{count}} day",
+      "dias_other": "{{count}} days",
+      "feita": "{{turno}}: {{litros}}",
+      "direitaFeita": "{{litros}} · {{hora}}"
+    },
+    "resumo": {
+      "turnoManha": "This morning",
+      "turnoTarde": "This afternoon",
+      "feitasDe": "{{feitas}} of {{total}}",
+      "tanque": "In the tank",
+      "coleta": "Pickup: {{industria}} · {{litros}}"
+    },
+    "envio": {
+      "pendente": "Saved on the phone, not sent yet",
+      "enviado": "Already in the system",
+      "falhou": "Not sent. Tap to try again"
+    },
+    "desfazer": {
+      "acao": "UNDO"
+    },
+    "botaoMais": {
+      "abrir": "Open options",
+      "fechar": "Close options"
+    }
   }
 }
