@@ -71,6 +71,22 @@ describe('migração v13', () => {
     expect(await colunas('coletas')).toContain('dia');
   });
 
+  it('reexecuta com segurança após falha no meio da v13', async () => {
+    await criarTabelasV12();
+    await execute('ALTER TABLE ordenhas ADD COLUMN dtOrdenha TEXT');
+    await execute('ALTER TABLE ordenhas ADD COLUMN dia TEXT');
+    await execute('ALTER TABLE pending_operations ADD COLUMN recordId TEXT');
+    const raw = JSON.stringify({ dtOrdenha: '2026-12-17 03:00:00+00', periodo: 'M', qtOrdenha: '8.500' });
+    await execute(`INSERT INTO ordenhas (id, updatedAt, _raw) VALUES ('o1', '2026-12-17', ?)`, [raw]);
+
+    await runMigrations();
+
+    const o1 = await queryFirst<any>(`SELECT * FROM ordenhas WHERE id = 'o1'`);
+    expect([o1.dia, o1.periodo, o1.qtOrdenha]).toEqual(['2026-12-17', 'M', 8.5]);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(13);
+    await runMigrations();
+  });
+
   it('getEntityExtras ordenhas devolve dia e qtOrdenha numérico', () => {
     const e = getEntityExtras('ordenhas', {
       idBufala: 'b1', dtOrdenha: '2026-12-17 03:00:00+00', periodo: 'M', qtOrdenha: '8.500',

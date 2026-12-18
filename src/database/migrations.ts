@@ -99,8 +99,15 @@ const parseJson = (texto: unknown): any => {
 
 // v13 — colunas de ordenha, coletas locais e recordId na fila. Nunca apaga dados.
 async function migrarV13(): Promise<void> {
-  for (const col of ['dtOrdenha TEXT', 'dia TEXT', 'periodo TEXT', 'qtOrdenha REAL']) {
-    await execute(`ALTER TABLE ordenhas ADD COLUMN ${col}`);
+  // Idempotente: uma execução anterior pode ter parado no meio (user_version ainda 12).
+  const addColuna = async (tabela: string, nome: string, tipo: string) => {
+    const cols = await queryAll<{ name: string }>(`PRAGMA table_info(${tabela})`);
+    if (!cols.some((c) => c.name === nome)) {
+      await execute(`ALTER TABLE ${tabela} ADD COLUMN ${nome} ${tipo}`);
+    }
+  };
+  for (const [nome, tipo] of [['dtOrdenha', 'TEXT'], ['dia', 'TEXT'], ['periodo', 'TEXT'], ['qtOrdenha', 'REAL']]) {
+    await addColuna('ordenhas', nome, tipo);
   }
   await execute(
     `CREATE INDEX IF NOT EXISTS idx_ordenhas_turno ON ordenhas(idCicloLactacao, dia, periodo)`,
@@ -119,7 +126,7 @@ async function migrarV13(): Promise<void> {
   await execute(
     `CREATE INDEX IF NOT EXISTS idx_coletas_prop_dia ON coletas(propriedadeId, dia)`,
   );
-  await execute(`ALTER TABLE pending_operations ADD COLUMN recordId TEXT`);
+  await addColuna('pending_operations', 'recordId', 'TEXT');
   await execute(
     `CREATE INDEX IF NOT EXISTS idx_pending_record ON pending_operations(recordId)`,
   );
