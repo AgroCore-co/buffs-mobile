@@ -29,7 +29,7 @@ describe('schema — ordenhas', () => {
 
   test('getEntityExtras extrai propriedadeId, bufaloId e idCicloLactacao', () => {
     const record = { idBufala: 'b1', idPropriedade: 'p1', idCicloLactacao: 'c1' };
-    expect(getEntityExtras('ordenhas', record)).toEqual({ propriedadeId: 'p1', bufaloId: 'b1', idCicloLactacao: 'c1' });
+    expect(getEntityExtras('ordenhas', record)).toMatchObject({ propriedadeId: 'p1', bufaloId: 'b1', idCicloLactacao: 'c1' });
   });
 
   test('CREATE_TABLES_SQL inclui a tabela ordenhas', () => {

@@ -1,7 +1,8 @@
 import { CREATE_TABLES_SQL } from './schema';
-import { execute, queryFirst } from './db';
+import { execute, queryAll, queryFirst } from './db';
+import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
 
-const CURRENT_VERSION = 12;
+const CURRENT_VERSION = 13;
 
 const LEGACY_TABLES = [
   'bufalos', 'ciclos_lactacao', 'grupos', 'racas',
@@ -79,7 +80,79 @@ export async function runMigrations(): Promise<void> {
         `CREATE INDEX IF NOT EXISTS idx_dash_prod_prop ON dashboard_producao_mensal(propriedadeId)`,
       );
     }
+    if (version < 13) {
+      await migrarV13();
+    }
   }
 
   await execute(`PRAGMA user_version = ${CURRENT_VERSION}`);
+}
+
+const parseJson = (texto: unknown): any => {
+  try {
+    const v = JSON.parse(String(texto));
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+};
+
+// v13 — colunas de ordenha, coletas locais e recordId na fila. Nunca apaga dados.
+async function migrarV13(): Promise<void> {
+  for (const col of ['dtOrdenha TEXT', 'dia TEXT', 'periodo TEXT', 'qtOrdenha REAL']) {
+    await execute(`ALTER TABLE ordenhas ADD COLUMN ${col}`);
+  }
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_ordenhas_turno ON ordenhas(idCicloLactacao, dia, periodo)`,
+  );
+  await execute(`CREATE TABLE IF NOT EXISTS coletas (
+    id             TEXT PRIMARY KEY,
+    propriedadeId  TEXT NOT NULL,
+    idIndustria    TEXT NOT NULL,
+    quantidade     REAL NOT NULL,
+    resultadoTeste INTEGER NOT NULL,
+    observacao     TEXT,
+    dtColeta       TEXT NOT NULL,
+    dia            TEXT NOT NULL,
+    createdAt      TEXT NOT NULL
+  )`);
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_coletas_prop_dia ON coletas(propriedadeId, dia)`,
+  );
+  await execute(`ALTER TABLE pending_operations ADD COLUMN recordId TEXT`);
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_pending_record ON pending_operations(recordId)`,
+  );
+
+  const ordenhas = await queryAll<{ id: string; _raw: string }>('SELECT id, _raw FROM ordenhas');
+  for (const o of ordenhas) {
+    const raw = parseJson(o._raw);
+    let dtOrdenha: string | null = null;
+    let dia: string | null = null;
+    if (typeof raw.dtOrdenha === 'string' && raw.dtOrdenha) {
+      const d = diaLocal(raw.dtOrdenha);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+        dtOrdenha = normalizarDataHora(raw.dtOrdenha);
+        dia = d;
+      }
+    }
+    const qt = raw.qtOrdenha == null || raw.qtOrdenha === '' ? NaN : Number(raw.qtOrdenha);
+    await execute(
+      'UPDATE ordenhas SET dtOrdenha = ?, dia = ?, periodo = ?, qtOrdenha = ? WHERE id = ?',
+      [dtOrdenha, dia, raw.periodo ?? null, Number.isFinite(qt) ? qt : null, o.id],
+    );
+  }
+
+  const ops = await queryAll<{ id: string; payload: string }>(
+    'SELECT id, payload FROM pending_operations',
+  );
+  for (const op of ops) {
+    const recordId = parseJson(op.payload).id;
+    if (recordId != null) {
+      await execute('UPDATE pending_operations SET recordId = ? WHERE id = ?', [
+        String(recordId),
+        op.id,
+      ]);
+    }
+  }
 }

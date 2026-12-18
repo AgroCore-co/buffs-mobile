@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 
 describe('runMigrations', () => {
-  it('creates tables when user_version is 0', async () => {
+  it('instalação limpa (user_version 0) recria tudo e vai para a versão 13', async () => {
     mockExecute
       .mockResolvedValueOnce({ rows: [{ user_version: 0 }] })
       .mockResolvedValue({ rows: [] });
@@ -22,25 +22,24 @@ describe('runMigrations', () => {
     CREATE_TABLES_SQL.forEach((sql) => {
       expect(mockExecute).toHaveBeenCalledWith(sql);
     });
-    expect(mockExecute).toHaveBeenCalledWith('PRAGMA user_version = 9');
+    expect(mockExecute).toHaveBeenCalledWith('PRAGMA user_version = 13');
   });
 
-  it('drops old tables and recreates when user_version is 1', async () => {
+  it('migração incremental (v12) nunca apaga tabelas', async () => {
     mockExecute
-      .mockResolvedValueOnce({ rows: [{ user_version: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ user_version: 12 }] })
       .mockResolvedValue({ rows: [] });
 
     await runMigrations();
 
-    expect(mockExecute).toHaveBeenCalledWith(expect.stringContaining('DROP TABLE IF EXISTS bufalos'));
-    CREATE_TABLES_SQL.forEach((sql) => {
-      expect(mockExecute).toHaveBeenCalledWith(sql);
-    });
-    expect(mockExecute).toHaveBeenCalledWith('PRAGMA user_version = 9');
+    const sqls = mockExecute.mock.calls.map((c) => String(c[0]));
+    expect(sqls.some((s) => s.includes('DROP TABLE'))).toBe(false);
+    expect(sqls.some((s) => s.includes('ALTER TABLE ordenhas ADD COLUMN'))).toBe(true);
+    expect(mockExecute).toHaveBeenCalledWith('PRAGMA user_version = 13');
   });
 
-  it('skips migrations when user_version is current', async () => {
-    mockExecute.mockResolvedValueOnce({ rows: [{ user_version: 9 }] });
+  it('não faz nada quando já está na versão atual', async () => {
+    mockExecute.mockResolvedValueOnce({ rows: [{ user_version: 13 }] });
 
     await runMigrations();
 

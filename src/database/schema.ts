@@ -1,3 +1,5 @@
+import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
+
 export const ENTITY_PK_MAP: Record<string, string> = {
   bufalos: 'id',
   ciclos_lactacao: 'id',
@@ -48,6 +50,18 @@ export const SYNC_ENTITY_PATH: Record<string, string> = {
   industrias: 'laticinios',
 };
 
+function extrasOrdenha(r: any): Record<string, any> {
+  const dt = typeof r.dtOrdenha === 'string' && r.dtOrdenha ? r.dtOrdenha : null;
+  const dia = dt ? diaLocal(dt) : null;
+  const qt = r.qtOrdenha == null || r.qtOrdenha === '' ? NaN : Number(r.qtOrdenha);
+  return {
+    dtOrdenha: dt ? normalizarDataHora(dt) : null,
+    dia: dia && dia !== 'Invalid Date' ? dia : null,
+    periodo: r.periodo ?? null,
+    qtOrdenha: Number.isFinite(qt) ? qt : null,
+  };
+}
+
 // Retorna colunas queryáveis por entidade (além de id/updatedAt/deletedAt/_raw)
 export function getEntityExtras(entity: string, record: any): Record<string, any> {
   const idProp = { propriedadeId: record.idPropriedade ?? record.propriedadeId ?? null };
@@ -85,6 +99,7 @@ export function getEntityExtras(entity: string, record: any): Record<string, any
         ...idProp,
         bufaloId: record.idBufala ?? record.bufaloId ?? null,
         idCicloLactacao: record.idCicloLactacao ?? null,
+        ...extrasOrdenha(record),
       };
     case 'material_genetico':
       return { ...idProp };
@@ -212,12 +227,29 @@ export const CREATE_TABLES_SQL: string[] = [
     propriedadeId   TEXT,
     bufaloId        TEXT,
     idCicloLactacao TEXT,
+    dtOrdenha       TEXT,
+    dia             TEXT,
+    periodo         TEXT,
+    qtOrdenha       REAL,
     updatedAt       TEXT NOT NULL,
     deletedAt       TEXT,
     _synced         INTEGER NOT NULL DEFAULT 0,
     _raw            TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_ordenhas_ciclo ON ordenhas(idCicloLactacao)`,
+  `CREATE INDEX IF NOT EXISTS idx_ordenhas_turno ON ordenhas(idCicloLactacao, dia, periodo)`,
+  `CREATE TABLE IF NOT EXISTS coletas (
+    id             TEXT PRIMARY KEY,
+    propriedadeId  TEXT NOT NULL,
+    idIndustria    TEXT NOT NULL,
+    quantidade     REAL NOT NULL,
+    resultadoTeste INTEGER NOT NULL,
+    observacao     TEXT,
+    dtColeta       TEXT NOT NULL,
+    dia            TEXT NOT NULL,
+    createdAt      TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_coletas_prop_dia ON coletas(propriedadeId, dia)`,
   `CREATE TABLE IF NOT EXISTS industrias (
     id            TEXT PRIMARY KEY,
     propriedadeId TEXT,
@@ -265,8 +297,10 @@ export const CREATE_TABLES_SQL: string[] = [
     status       TEXT NOT NULL DEFAULT 'PENDING',
     retryCount   INTEGER NOT NULL DEFAULT 0,
     errorMessage TEXT,
-    createdAt    TEXT NOT NULL
+    createdAt    TEXT NOT NULL,
+    recordId     TEXT
   )`,
+  `CREATE INDEX IF NOT EXISTS idx_pending_record ON pending_operations(recordId)`,
   // ── Tiles offline (mapa satélite pré-baixado) ──────────────────────────────
   `CREATE TABLE IF NOT EXISTS offline_tiles (
     propriedadeId TEXT    NOT NULL,
