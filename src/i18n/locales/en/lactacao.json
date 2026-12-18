@@ -153,6 +153,61 @@
     "botaoMais": {
       "abrir": "Open options",
       "fechar": "Close options"
+    },
+    "folha": {
+      "parto": "Calving {{n}}",
+      "diasLact_one": "{{count}} day",
+      "diasLact_other": "{{count}} days",
+      "media": "average {{litros}} per milking",
+      "litrosUn": "L",
+      "dica": "You can use a comma",
+      "dia": "Day",
+      "hoje": "Today",
+      "diferente": "Anything different?",
+      "escrever": "Write",
+      "ocorrenciaPlaceholder": "What happened?",
+      "salvar": "Save",
+      "salvarLitros": "Save {{litros}}",
+      "salvando": "Saving...",
+      "secarEsta": "Dry off this buffalo",
+      "fechar": "Close",
+      "erro": {
+        "numeroInvalido": "Write numbers only. Example: 8.5",
+        "zero": "The number must be greater than zero",
+        "ocorrenciaLonga": "Write 50 letters at most",
+        "falhou": "Could not save. Try again"
+      },
+      "estranho": {
+        "pergunta": "{{litros}}? {{nome}} usually gives {{media}}",
+        "sim": "Yes, save",
+        "corrigir": "Fix it"
+      }
+    },
+    "feita": {
+      "quando": "{{turno}}: {{litros}} at {{hora}}",
+      "ocorrencia": "Anything different: {{texto}}",
+      "apagar": "Delete this milking",
+      "erro": "Could not delete. Try again",
+      "apagarTitulo": "Delete {{litros}} from {{nome}}?",
+      "apagarTexto": "The milking leaves the done list and {{nome}} goes back to \"To do\". You can record it again.",
+      "apagarSim": "Yes, delete"
+    },
+    "confirmar": {
+      "voltar": "Go back",
+      "aguarde": "Wait..."
+    },
+    "secar": {
+      "titulo": "Dry off {{nome}}?",
+      "texto": "She leaves the milking list and moves to \"Dry\". Today's date is saved as the drying-off day.",
+      "sim": "Yes, dry off",
+      "erro": "Could not dry off. Try again"
+    },
+    "seca": {
+      "parto": "Calving",
+      "secagem": "Drying off",
+      "secouCom_one": "Dried off at {{count}} day",
+      "secouCom_other": "Dried off at {{count}} days",
+      "semData": "No date"
     }
   }
 }
