@@ -1,7 +1,8 @@
 import { formatarDataBR } from "../utils/date";
 import { getEstatisticasLactacao as getEstatisticasLactacaoLocal } from './dashboardService';
 import { queryAll, queryFirst, execute } from "../database/db";
-import { enqueue } from "./pendingOperationsService";
+import { enqueue, removerOperacoesDoRegistro } from "./pendingOperationsService";
+import { diaLocal, normalizarDataHora } from "../utils/lactacaoRegras";
 import uuid from "react-native-uuid";
 
 /* =========================
@@ -218,7 +219,7 @@ export const getIndustriasPorPropriedade = async (propriedadeId: string) => {
    POST / PATCH — offline queue
 ========================= */
 
-export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload) => {
+export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload): Promise<string> => {
   const id = uuid.v4() as string;
   const now = new Date().toISOString();
   const body = {
@@ -233,12 +234,71 @@ export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload) => 
   };
 
   await execute(
-    `INSERT INTO ordenhas (id, propriedadeId, bufaloId, idCicloLactacao, _raw, _synced, updatedAt)
-     VALUES (?, ?, ?, ?, ?, 0, ?)`,
-    [id, body.idPropriedade, body.idBufala, body.idCicloLactacao, JSON.stringify(body), now],
+    `INSERT INTO ordenhas
+       (id, propriedadeId, bufaloId, idCicloLactacao, dtOrdenha, dia, periodo, qtOrdenha, _raw, _synced, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    [
+      id,
+      body.idPropriedade,
+      body.idBufala,
+      body.idCicloLactacao,
+      normalizarDataHora(body.dtOrdenha),
+      diaLocal(body.dtOrdenha),
+      body.periodo,
+      body.qtOrdenha,
+      JSON.stringify(body),
+      now,
+    ],
   );
 
   await enqueue("ordenhas", "CREATE", body);
+  return id;
+};
+
+/**
+ * Apaga uma ordenha (Desfazer e "Apagar esta ordenha").
+ * A decisão "o CREATE nunca saiu do celular" é tomada por um único
+ * `DELETE ... RETURNING` sobre o CREATE pendente: ou a linha foi removida por nós
+ * (nunca enviada), ou o envio já a tirou da fila. Sem janela entre contar e apagar.
+ */
+export const apagarOrdenha = async (id: string): Promise<void> => {
+  const removidas = await queryAll<{ id: string }>(
+    `DELETE FROM pending_operations
+     WHERE recordId = ? AND operation = 'CREATE' AND entity = 'ordenhas'
+     RETURNING id`,
+    [id],
+  );
+
+  if (removidas.length > 0) {
+    await removerOperacoesDoRegistro(id);
+    await execute(`DELETE FROM ordenhas WHERE id = ?`, [id]);
+    return;
+  }
+
+  const now = new Date().toISOString();
+  await execute(
+    `UPDATE ordenhas SET deletedAt = ?, updatedAt = ?, _synced = 0 WHERE id = ?`,
+    [now, now, id],
+  );
+  await enqueue("ordenhas", "DELETE", { id });
+};
+
+export const getMediaBufala = async (
+  idCiclo: string,
+): Promise<{ media: number | null; qtdOrdenhas: number }> => {
+  const ultimas = await queryFirst<{ media: number | null }>(
+    `SELECT AVG(qtOrdenha) AS media FROM (
+       SELECT qtOrdenha FROM ordenhas
+       WHERE idCicloLactacao = ? AND deletedAt IS NULL AND qtOrdenha IS NOT NULL
+       ORDER BY dtOrdenha DESC LIMIT 10
+     )`,
+    [idCiclo],
+  );
+  const total = await queryFirst<{ total: number }>(
+    `SELECT COUNT(*) AS total FROM ordenhas WHERE idCicloLactacao = ? AND deletedAt IS NULL`,
+    [idCiclo],
+  );
+  return { media: ultimas?.media ?? null, qtdOrdenhas: total?.total ?? 0 };
 };
 
 export const registrarColetaApi = async (payload: ColetaRegistroPayload) => {

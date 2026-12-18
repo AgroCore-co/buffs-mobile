@@ -9,7 +9,7 @@ async function isConnected(): Promise<boolean> {
   return !!(state.isConnected && state.isInternetReachable);
 }
 
-async function upsertBatch(entity: string, records: any[]): Promise<void> {
+export async function upsertBatch(entity: string, records: any[]): Promise<void> {
   const pk = ENTITY_PK_MAP[entity];
 
   for (const record of records) {
