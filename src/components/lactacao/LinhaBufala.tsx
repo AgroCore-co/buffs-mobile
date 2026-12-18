@@ -18,13 +18,10 @@ type Props = {
 
 export const LinhaBufala: React.FC<Props> = ({ linha, estadoEnvio, onPress, onTentarDeNovo }) => {
   const { t } = useTranslation('lactacao');
-  const { abaixo, direita } = useMemo(() => textoLinha(linha, new Date(), t), [linha, t]);
+  const { abaixo, direita, litros, hora } = useMemo(() => textoLinha(linha, new Date(), t), [linha, t]);
   const feita = linha.situacao === 'feita' && linha.ordenhaDoTurno != null;
   const nome = linha.nome?.trim() || linha.brinco;
   const alerta = linha.situacao === 'atencao' && linha.pertoDeSecar && !feita;
-
-  // nas feitas: litros em negrito em cima; embaixo o risquinho e a hora
-  const [litrosFeita, horaFeita] = feita ? direita.split(' · ') : ['', ''];
 
   return (
     <TouchableOpacity style={styles.linha} onPress={onPress} activeOpacity={0.6} accessibilityRole="button">
@@ -38,10 +35,10 @@ export const LinhaBufala: React.FC<Props> = ({ linha, estadoEnvio, onPress, onTe
       </View>
       {feita ? (
         <View style={styles.fim}>
-          <Text style={styles.fimForte}>{litrosFeita}</Text>
+          <Text style={styles.fimForte}>{litros}</Text>
           <View style={styles.fimHora}>
             {estadoEnvio && <RisquinhoEnvio estado={estadoEnvio} onTentarDeNovo={onTentarDeNovo} tamanho={14} />}
-            <Text style={styles.fimTxt}>{horaFeita}</Text>
+            <Text style={styles.fimTxt}>{hora}</Text>
           </View>
         </View>
       ) : (
@@ -62,7 +59,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 4,
     borderBottomWidth: 1,
-    borderBottomColor: '#eef0f2',
+    borderBottomColor: colors.border.default,
   },
   meio: { flex: 1, minWidth: 0 },
   nome: { fontSize: 17, fontWeight: '700', color: colors.text.accent },

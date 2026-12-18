@@ -12,7 +12,7 @@ export function textoLinha(
   linha: LinhaOrdenha,
   agora: Date,
   t: TFunction<'lactacao'>,
-): { abaixo: string; direita: string } {
+): { abaixo: string; direita: string; litros?: string; hora?: string } {
   const dias = linha.diasLactacao;
   const diasTxt = dias != null ? t('v2.linha.dias', { count: dias }) : '';
 
@@ -30,6 +30,8 @@ export function textoLinha(
     return {
       abaixo: t('v2.linha.feita', { turno, litros }),
       direita: t('v2.linha.direitaFeita', { litros, hora: hora(feita.dtOrdenha) }),
+      litros,
+      hora: hora(feita.dtOrdenha),
     };
   }
 

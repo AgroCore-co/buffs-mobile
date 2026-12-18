@@ -55,7 +55,7 @@ export const BotaoMais: React.FC<Props> = ({ itens, onEscolher }) => {
 };
 
 const styles = StyleSheet.create({
-  fundo: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.42)', zIndex: 4 },
+  fundo: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay.modalLight, zIndex: 4 },
   area: { position: 'absolute', right: 16, bottom: 16, alignItems: 'flex-end', zIndex: 5 },
   itens: { gap: 12, alignItems: 'flex-end', marginBottom: 14 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },

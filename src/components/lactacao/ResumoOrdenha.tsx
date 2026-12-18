@@ -11,8 +11,8 @@ type Props = {
   turno: Turno;
   feitas: number;
   emLactacao: number;
-  tanque: { quantidade: number; quando: string; estado: EstadoEnvio } | null;
-  coletasHoje: { nomeIndustria: string; quantidade: number; estado: EstadoEnvio }[];
+  tanque: { id: string; quantidade: number; quando: string; estado: EstadoEnvio } | null;
+  coletasHoje: { id: string; nomeIndustria: string; quantidade: number; estado: EstadoEnvio }[];
   onTanque: () => void;
   onTentarDeNovo: (recordId: string) => void;
 };
@@ -35,18 +35,18 @@ export const ResumoOrdenha: React.FC<Props> = ({
           <View style={styles.valorLinha}>
             <Text style={styles.valor}>{tanque ? formatarLitros(tanque.quantidade) : '—'}</Text>
             {tanque && (
-              <RisquinhoEnvio estado={tanque.estado} onTentarDeNovo={() => onTentarDeNovo('tanque')} tamanho={15} />
+              <RisquinhoEnvio estado={tanque.estado} onTentarDeNovo={() => onTentarDeNovo(tanque.id)} tamanho={15} />
             )}
           </View>
           {tanque && <Text style={styles.rotulo}>{tanque.quando}</Text>}
         </TouchableOpacity>
       </View>
-      {coletasHoje.map((c, i) => (
-        <View key={`${c.nomeIndustria}-${i}`} style={styles.coleta}>
+      {coletasHoje.map((c) => (
+        <View key={c.id} style={styles.coleta}>
           <Text style={styles.coletaTxt} numberOfLines={1}>
             {t('v2.resumo.coleta', { industria: c.nomeIndustria, litros: formatarLitros(c.quantidade) })}
           </Text>
-          <RisquinhoEnvio estado={c.estado} onTentarDeNovo={() => onTentarDeNovo(`coleta-${i}`)} tamanho={14} />
+          <RisquinhoEnvio estado={c.estado} onTentarDeNovo={() => onTentarDeNovo(c.id)} tamanho={14} />
         </View>
       ))}
     </View>
