@@ -301,6 +301,7 @@ const RESOLVERS: Record<string, Resolver> = {
   },
   ordenhas: (op, p) => {
     if (op === 'CREATE') return { endpoint: '/ordenhas', method: 'POST', body: shapeOrdenhaCreate(p) };
+    if (op === 'DELETE') return { endpoint: `/ordenhas/${p.id}`, method: 'DELETE' };
     return null;
   },
   retiradas: (op, p) => {
