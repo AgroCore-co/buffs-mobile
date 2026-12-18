@@ -2,7 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { apiFetch } from '../lib/apiClient';
 import { execute, queryFirst } from '../database/db';
 import { ENTITY_PK_MAP, ENTITY_API_PK_MAP, SYNC_ENTITY_PATH, getEntityExtras } from '../database/schema';
-import { getPending, markSynced, incrementRetry } from './pendingOperationsService';
+import { getPending, markSynced, incrementRetry, reservarOperacao, liberarOperacoesEmEnvio } from './pendingOperationsService';
 
 async function isConnected(): Promise<boolean> {
   const state = await NetInfo.fetch();
@@ -87,9 +87,13 @@ class SyncService {
     }
   }
 
-  private async push(): Promise<void> {
+  async push(): Promise<void> {
+    // sobras de um envio interrompido (app fechado no meio) voltam para a fila
+    await liberarOperacoesEmEnvio();
     const pending = await getPending();
     for (const op of pending) {
+      // reserva a operação; se sumiu da fila (ex.: ordenha apagada antes do envio), pula
+      if ((await reservarOperacao(op.id)) === false) continue;
       try {
         await apiFetch(op.endpoint, { method: op.method, body: op.payload });
         await markSynced(op.id);

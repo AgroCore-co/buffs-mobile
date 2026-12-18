@@ -262,25 +262,32 @@ export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload): Pr
  * (nunca enviada), ou o envio já a tirou da fila. Sem janela entre contar e apagar.
  */
 export const apagarOrdenha = async (id: string): Promise<void> => {
-  const removidas = await queryAll<{ id: string }>(
-    `DELETE FROM pending_operations
-     WHERE recordId = ? AND operation = 'CREATE' AND entity = 'ordenhas'
-     RETURNING id`,
-    [id],
-  );
+  await execute('BEGIN');
+  try {
+    // Só leva o CREATE que ainda não foi reservado pelo envio (SENDING).
+    const removidas = await queryAll<{ id: string }>(
+      `DELETE FROM pending_operations
+       WHERE recordId = ? AND operation = 'CREATE' AND entity = 'ordenhas' AND status <> 'SENDING'
+       RETURNING id`,
+      [id],
+    );
 
-  if (removidas.length > 0) {
-    await removerOperacoesDoRegistro(id);
-    await execute(`DELETE FROM ordenhas WHERE id = ?`, [id]);
-    return;
+    if (removidas.length > 0) {
+      await removerOperacoesDoRegistro(id);
+      await execute(`DELETE FROM ordenhas WHERE id = ?`, [id]);
+    } else {
+      const now = new Date().toISOString();
+      await execute(
+        `UPDATE ordenhas SET deletedAt = ?, updatedAt = ?, _synced = 0 WHERE id = ?`,
+        [now, now, id],
+      );
+      await enqueue("ordenhas", "DELETE", { id });
+    }
+    await execute('COMMIT');
+  } catch (e) {
+    await execute('ROLLBACK').catch(() => undefined);
+    throw e;
   }
-
-  const now = new Date().toISOString();
-  await execute(
-    `UPDATE ordenhas SET deletedAt = ?, updatedAt = ?, _synced = 0 WHERE id = ?`,
-    [now, now, id],
-  );
-  await enqueue("ordenhas", "DELETE", { id });
 };
 
 export const getMediaBufala = async (

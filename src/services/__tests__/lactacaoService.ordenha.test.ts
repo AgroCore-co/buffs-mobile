@@ -5,7 +5,8 @@ jest.mock('../../lib/apiClient', () => ({ apiFetch: jest.fn() }));
 import { queryAll, queryFirst } from '../../database/db';
 import { resetarBanco } from '../../test-utils/sqliteDb';
 import { registrarLactacaoApi, apagarOrdenha, getMediaBufala } from '../lactacaoService';
-import { upsertBatch } from '../syncService';
+import { upsertBatch, syncService } from '../syncService';
+import { apiFetch } from '../../lib/apiClient';
 
 const payload = (dt: string, qt = 5) => ({
   id_bufala: 'b1',
@@ -89,5 +90,29 @@ describe('ordenha: gravar e apagar', () => {
     expect(r.media).toBe(10);
     expect(r.qtdOrdenhas).toBe(12);
     expect((await getMediaBufala('outro'))).toEqual({ media: null, qtdOrdenhas: 0 });
+  });
+
+  it('CREATE em envio (SENDING) conta como enviado: soft delete e DELETE na fila', async () => {
+    const id = await registrarLactacaoApi(payload('2026-12-10T12:00:00.000Z'));
+    await queryAll("UPDATE pending_operations SET status = 'SENDING' WHERE recordId = ?", [id]);
+    await apagarOrdenha(id);
+    expect((await linha(id)).deletedAt).toBeTruthy();
+    const o = await ops();
+    expect(o.map((x: any) => x.operation).sort()).toEqual(['CREATE', 'DELETE']);
+  });
+
+  it('push pula operação removida depois do getPending e reserva as demais', async () => {
+    const a = await registrarLactacaoApi(payload('2026-12-10T12:00:00.000Z'));
+    const b = await registrarLactacaoApi(payload('2026-12-11T12:00:00.000Z'));
+    (apiFetch as jest.Mock).mockReset().mockImplementation(async () => {
+      // enquanto a 1a é enviada, o usuário apaga a 2a (ainda não reservada)
+      await apagarOrdenha(b);
+      return {};
+    });
+    await (syncService as any).push();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+    expect((apiFetch as jest.Mock).mock.calls[0][1].body).toContain(a);
+    expect(await linha(b)).toBeNull();
+    expect(await ops()).toHaveLength(0);
   });
 });

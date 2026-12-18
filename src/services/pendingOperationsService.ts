@@ -52,10 +52,24 @@ export async function incrementRetry(id: string, errorMessage?: string): Promise
     `UPDATE pending_operations
      SET retryCount = retryCount + 1,
          errorMessage = ?,
-         status = CASE WHEN retryCount + 1 >= 5 THEN 'FAILED' ELSE status END
+         status = CASE WHEN retryCount + 1 >= 5 THEN 'FAILED' ELSE 'PENDING' END
      WHERE id = ?`,
     [errorMessage ?? null, id]
   );
+}
+
+/** Reserva a operação para envio. false = ela já saiu da fila (ex.: apagada antes do envio). */
+export async function reservarOperacao(id: string): Promise<boolean> {
+  const linhas = await queryAll<{ id: string }>(
+    "UPDATE pending_operations SET status = 'SENDING' WHERE id = ? RETURNING id",
+    [id]
+  );
+  return linhas.length > 0;
+}
+
+/** Operações que ficaram em SENDING por um envio interrompido voltam para a fila. */
+export async function liberarOperacoesEmEnvio(): Promise<void> {
+  await execute("UPDATE pending_operations SET status = 'PENDING' WHERE status = 'SENDING'");
 }
 
 export async function getFailedOperations(): Promise<PendingOperation[]> {
@@ -123,4 +137,6 @@ export const pendingOperationsService = {
   getEstadoEnvio,
   tentarDeNovo,
   removerOperacoesDoRegistro,
+  reservarOperacao,
+  liberarOperacoesEmEnvio,
 };
