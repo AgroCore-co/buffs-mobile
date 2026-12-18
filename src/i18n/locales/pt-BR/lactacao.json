@@ -209,6 +209,52 @@
       "secouCom_one": "Secou com {{count}} dia",
       "secouCom_other": "Secou com {{count}} dias",
       "semData": "Sem data"
-    }
+    },
+    "tanque": {
+      "titulo": "Leite no tanque",
+      "ultimo": "Último: {{litros}}, {{quando}}",
+      "dica": "Quanto tem agora",
+      "salvar": "Salvar",
+      "salvarLitros": "Salvar {{litros}}",
+      "erro": {
+        "numeroInvalido": "Escreva só números. Exemplo: 410",
+        "zero": "O número precisa ser maior que zero",
+        "obsLonga": "Escreva no máximo 50 letras",
+        "falhou": "Não deu para salvar. Tente de novo",
+        "semUsuario": "Entre no app de novo para salvar"
+      }
+    },
+    "coleta": {
+      "titulo": "Coleta do laticínio",
+      "maisUsados": "Mais usados",
+      "verTodos": "Ver todos os {{count}} laticínios",
+      "dica": "Quanto o caminhão levou",
+      "passou": "Passou",
+      "naoPassou": "Não passou",
+      "teste": "Teste do leite",
+      "salvar": "Salvar coleta",
+      "erro": {
+        "numeroInvalido": "Escreva só números. Exemplo: 400",
+        "zero": "O número precisa ser maior que zero",
+        "obsLonga": "Escreva no máximo 50 letras",
+        "semLaticinio": "Escolha o laticínio",
+        "semTeste": "Diga se o leite passou no teste",
+        "falhou": "Não deu para salvar. Tente de novo"
+      }
+    },
+    "laticinio": {
+      "titulo": "Escolher laticínio",
+      "buscar": "Buscar pelo nome",
+      "maisUsados": "Mais usados",
+      "todos": "Todos, de A a Z",
+      "ultima": "última coleta: {{data}}",
+      "nunca": "nunca coletou",
+      "nenhum": "Nenhum laticínio com esse nome",
+      "voltar": "Voltar"
+    },
+    "ontem": "ontem",
+    "hojeAs": "hoje às {{hora}}",
+    "ontemAs": "ontem às {{hora}}",
+    "dataAs": "{{data}} às {{hora}}"
   }
 }

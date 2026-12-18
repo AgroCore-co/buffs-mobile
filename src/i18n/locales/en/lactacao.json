@@ -209,6 +209,52 @@
       "secouCom_one": "Dried off at {{count}} day",
       "secouCom_other": "Dried off at {{count}} days",
       "semData": "No date"
-    }
+    },
+    "tanque": {
+      "titulo": "Milk in the tank",
+      "ultimo": "Last: {{litros}}, {{quando}}",
+      "dica": "How much is there now",
+      "salvar": "Save",
+      "salvarLitros": "Save {{litros}}",
+      "erro": {
+        "numeroInvalido": "Type numbers only. Example: 410",
+        "zero": "The number must be greater than zero",
+        "obsLonga": "Write at most 50 letters",
+        "falhou": "Could not save. Try again",
+        "semUsuario": "Sign in again to save"
+      }
+    },
+    "coleta": {
+      "titulo": "Dairy pickup",
+      "maisUsados": "Most used",
+      "verTodos": "See all {{count}} dairies",
+      "dica": "How much the truck took",
+      "passou": "Passed",
+      "naoPassou": "Did not pass",
+      "teste": "Milk test",
+      "salvar": "Save pickup",
+      "erro": {
+        "numeroInvalido": "Type numbers only. Example: 400",
+        "zero": "The number must be greater than zero",
+        "obsLonga": "Write at most 50 letters",
+        "semLaticinio": "Choose the dairy",
+        "semTeste": "Say if the milk passed the test",
+        "falhou": "Could not save. Try again"
+      }
+    },
+    "laticinio": {
+      "titulo": "Choose dairy",
+      "buscar": "Search by name",
+      "maisUsados": "Most used",
+      "todos": "All, A to Z",
+      "ultima": "last pickup: {{data}}",
+      "nunca": "never picked up",
+      "nenhum": "No dairy with that name",
+      "voltar": "Back"
+    },
+    "ontem": "yesterday",
+    "hojeAs": "today at {{hora}}",
+    "ontemAs": "yesterday at {{hora}}",
+    "dataAs": "{{data}} at {{hora}}"
   }
 }
