@@ -170,7 +170,6 @@
       "salvarLitros": "Save {{litros}}",
       "salvando": "Saving...",
       "secarEsta": "Dry off this buffalo",
-      "fechar": "Close",
       "erro": {
         "numeroInvalido": "Write numbers only. Example: 8.5",
         "zero": "The number must be greater than zero",
@@ -200,7 +199,9 @@
       "titulo": "Dry off {{nome}}?",
       "texto": "She leaves the milking list and moves to \"Dry\". Today's date is saved as the drying-off day.",
       "sim": "Yes, dry off",
-      "erro": "Could not dry off. Try again"
+      "erro": "Could not dry off. Try again",
+      "dias_one": "{{count}} day of lactation",
+      "dias_other": "{{count}} days of lactation"
     },
     "seca": {
       "parto": "Calving",

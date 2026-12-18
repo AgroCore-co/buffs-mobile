@@ -3,12 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { colors } from '../../styles/colors';
 
-type Props = { valor: string; onMudar: (v: string) => void; unidade: string; dica?: string };
+type Props = { valor: string; onMudar: (v: string) => void; unidade: string; dica?: string; inputRef?: React.Ref<any> };
 
-export const CampoNumeroGrande: React.FC<Props> = ({ valor, onMudar, unidade, dica }) => (
+export const CampoNumeroGrande: React.FC<Props> = ({ valor, onMudar, unidade, dica, inputRef }) => (
   <View>
     <View style={styles.linha}>
       <BottomSheetTextInput
+        ref={inputRef}
         style={styles.campo}
         value={valor}
         onChangeText={onMudar}

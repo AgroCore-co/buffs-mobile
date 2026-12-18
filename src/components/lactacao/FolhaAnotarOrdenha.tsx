@@ -43,6 +43,7 @@ export const FolhaAnotarOrdenha: React.FC<Props> = ({
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const trava = useRef(false);
+  const campoRef = useRef<any>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -109,6 +110,7 @@ export const FolhaAnotarOrdenha: React.FC<Props> = ({
       </View>
 
       <CampoNumeroGrande
+        inputRef={campoRef}
         valor={texto}
         onMudar={mudarTexto}
         unidade={t('v2.folha.litrosUn')}
@@ -181,7 +183,7 @@ export const FolhaAnotarOrdenha: React.FC<Props> = ({
           </TouchableOpacity>
           <TouchableOpacity
             style={[s.botao, s.botaoVazado]}
-            onPress={() => setEstranho(false)}
+            onPress={() => { setEstranho(false); setTimeout(() => campoRef.current?.focus(), 50); }}
             accessibilityRole="button"
           >
             <Text style={s.botaoTxt}>{t('v2.folha.estranho.corrigir')}</Text>

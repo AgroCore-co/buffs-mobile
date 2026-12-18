@@ -170,7 +170,6 @@
       "salvarLitros": "Salvar {{litros}}",
       "salvando": "Salvando...",
       "secarEsta": "Secar esta búfala",
-      "fechar": "Fechar",
       "erro": {
         "numeroInvalido": "Escreva só números. Exemplo: 8,5",
         "zero": "O número precisa ser maior que zero",
@@ -200,7 +199,9 @@
       "titulo": "Secar a {{nome}}?",
       "texto": "Ela sai da lista da ordenha e passa para \"Secas\". A data de hoje fica como dia da secagem.",
       "sim": "Sim, secar",
-      "erro": "Não deu para secar. Tente de novo"
+      "erro": "Não deu para secar. Tente de novo",
+      "dias_one": "{{count}} dia de lactação",
+      "dias_other": "{{count}} dias de lactação"
     },
     "seca": {
       "parto": "Parto",

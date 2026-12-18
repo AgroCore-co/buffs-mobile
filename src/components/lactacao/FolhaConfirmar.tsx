@@ -7,6 +7,7 @@ import { FolhaBase, estilosFolha as s } from './FolhaBase';
 type Props = {
   brinco: string;
   titulo: string;
+  subtitulo?: string;
   texto: string;
   confirmar: string;
   onConfirmar: () => void | Promise<void>;
@@ -16,7 +17,7 @@ type Props = {
 
 /** Folha de confirmação (secar, apagar): dois botões grandes, um embaixo do outro. */
 export const FolhaConfirmar: React.FC<Props> = ({
-  brinco, titulo, texto, confirmar, onConfirmar, onVoltar, erro,
+  brinco, titulo, subtitulo, texto, confirmar, onConfirmar, onVoltar, erro,
 }) => {
   const { t } = useTranslation('lactacao');
   const [ocupado, setOcupado] = useState(false);
@@ -38,7 +39,10 @@ export const FolhaConfirmar: React.FC<Props> = ({
     <FolhaBase onFechar={onVoltar}>
       <View style={s.quem}>
         <EtiquetaBrinco brinco={brinco} situacao="atencao" tamanho="folha" />
-        <View style={s.quemTxt}><Text style={s.nome}>{titulo}</Text></View>
+        <View style={s.quemTxt}>
+          <Text style={s.nome}>{titulo}</Text>
+          {subtitulo ? <Text style={s.sub}>{subtitulo}</Text> : null}
+        </View>
       </View>
       <Text style={s.texto}>{texto}</Text>
       {erro ? <Text style={s.erro}>{erro}</Text> : null}

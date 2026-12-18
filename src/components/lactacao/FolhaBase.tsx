@@ -1,6 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import { StyleSheet } from 'react-native';
-import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from '@gorhom/bottom-sheet';
+import BottomSheet, { BottomSheetBackdrop, BottomSheetView, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
 import { colors } from '../../styles/colors';
 
 type Props = { onFechar: () => void; children: React.ReactNode };
@@ -9,6 +9,12 @@ type Props = { onFechar: () => void; children: React.ReactNode };
 export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
   const ref = useRef<BottomSheet>(null);
   const aoMudar = useCallback((i: number) => { if (i === -1) onFechar(); }, [onFechar]);
+  const fundo = useCallback(
+    (p: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop {...p} disappearsOnIndex={-1} appearsOnIndex={0} pressBehavior="close" />
+    ),
+    [],
+  );
   return (
     <BottomSheet
       ref={ref}
@@ -21,9 +27,7 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
       android_keyboardInputMode="adjustResize"
       backgroundStyle={styles.fundo}
       handleIndicatorStyle={styles.grab}
-      backdropComponent={(p) => (
-        <BottomSheetBackdrop {...p} disappearsOnIndex={-1} appearsOnIndex={0} pressBehavior="close" />
-      )}
+      backdropComponent={fundo}
     >
       <BottomSheetView style={styles.conteudo}>{children}</BottomSheetView>
     </BottomSheet>
