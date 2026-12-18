@@ -38,7 +38,7 @@ describe('textoLinha', () => {
       ...base, situacao: 'feita' as const,
       ordenhaDoTurno: { id: 'o2', litros: 11, dtOrdenha: new Date(2026, 11, 17, 7, 5).toISOString(), periodo: 'M', ocorrencia: null },
     };
-    expect(textoLinha(l, agora, t)).toEqual({ abaixo: 'Manhã: 11 L', direita: '11 L · 07:05' });
+    expect(textoLinha(l, agora, t)).toEqual({ abaixo: 'Manhã: 11 L', direita: '11 L · 07:05', litros: '11 L', hora: '07:05' });
   });
   it('seca', () => {
     const l = { ...base, emLactacao: false, situacao: 'seca' as const, diasLactacao: 290, ultimaOrdenha: null };
