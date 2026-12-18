@@ -308,12 +308,10 @@ export const getMediaBufala = async (
   return { media: ultimas?.media ?? null, qtdOrdenhas: total?.total ?? 0 };
 };
 
-export const registrarColetaApi = async (payload: ColetaRegistroPayload) => {
-  const id = uuid.v4() as string;
-  await enqueue("retiradas", "CREATE", { ...payload, id });
-};
+// registrarColetaApi mora em coletaService; reexportado por compatibilidade.
+export { registrarColetaApi } from './coletaService';
 
-export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload) => {
+export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload): Promise<string> => {
   const id = uuid.v4() as string;
   const now = new Date().toISOString();
   const body = {
@@ -331,6 +329,21 @@ export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload) => {
   );
 
   await enqueue("producao_diaria", "CREATE", body);
+  return id;
+};
+
+/**
+ * Último tanque registrado (por createdAt). O valor substitui o anterior, nunca soma.
+ */
+export const getUltimoTanque = async (
+  propriedadeId: string,
+): Promise<{ id: string; quantidade: number; dtRegistro: string; createdAt: string } | null> => {
+  if (!propriedadeId) return null;
+  return queryFirst<{ id: string; quantidade: number; dtRegistro: string; createdAt: string }>(
+    `SELECT id, quantidade, dtRegistro, createdAt FROM producao_diaria
+     WHERE propriedadeId = ? ORDER BY createdAt DESC, rowid DESC LIMIT 1`,
+    [propriedadeId],
+  );
 };
 
 export const encerrarLactacao = async (idCiclo: string | number) => {
