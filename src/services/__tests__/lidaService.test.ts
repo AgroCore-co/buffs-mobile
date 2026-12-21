@@ -139,4 +139,23 @@ describe('lidaService', () => {
     const e = await iniciarLida(P, lista({ modo: 'lista', comRetornoHoje: true }), agora);
     expect(e.ids).toEqual(['c']);
   });
+
+  it('duas marcações simultâneas não perdem nenhuma', async () => {
+    const e = await iniciarLida(P, lista(), agora);
+    await Promise.all([
+      marcarFeito(e.id, 'b', { hora: 'x', dose: 5 }),
+      marcarNaoRecebeu(e.id, 'a'),
+      marcarFeito(e.id, 'c', { hora: 'y' }),
+    ]);
+    const r = (await lidaAberta(P))!;
+    expect(Object.keys(r.feitos).sort()).toEqual(['b', 'c']);
+    expect(r.naoReceberam).toEqual(['a']);
+    expect(r.deFora).toEqual(['c']);
+  });
+
+  it('toque duplo em iniciar cria uma só lida', async () => {
+    const res = await Promise.allSettled([iniciarLida(P, lista(), agora), iniciarLida(P, lista(), agora)]);
+    expect(res.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect((res.find(r => r.status === 'rejected') as PromiseRejectedResult).reason.message).toBe('lida_aberta');
+  });
 });

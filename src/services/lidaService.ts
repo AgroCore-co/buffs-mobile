@@ -94,6 +94,14 @@ const gravar = async (e: EstadoLida): Promise<EstadoLida> => {
   return e;
 };
 
+// Fila única: cada gravação lê e escreve o JSON inteiro, então duas ao mesmo tempo perderiam marcas.
+let fila: Promise<unknown> = Promise.resolve();
+const emFila = <T>(op: () => Promise<T>): Promise<T> => {
+  const r = fila.then(op, op);
+  fila = r.catch(() => undefined);
+  return r;
+};
+
 const sem = (lista: string[], id: string) => lista.filter(x => x !== id);
 
 export const lidaAberta = async (propriedadeId: string): Promise<EstadoLida | null> => {
@@ -104,7 +112,8 @@ export const lidaAberta = async (propriedadeId: string): Promise<EstadoLida | nu
   return row ? (JSON.parse(row.estado) as EstadoLida) : null;
 };
 
-export const iniciarLida = async (propriedadeId: string, config: ConfigLida, agora: Date): Promise<EstadoLida> => {
+export const iniciarLida = (propriedadeId: string, config: ConfigLida, agora: Date): Promise<EstadoLida> =>
+  emFila(async () => {
   if (await lidaAberta(propriedadeId)) throw new Error('lida_aberta');
   const estado: EstadoLida = {
     id: String(uuid.v4()),
@@ -121,9 +130,10 @@ export const iniciarLida = async (propriedadeId: string, config: ConfigLida, ago
     agora.toISOString(),
   ]);
   return estado;
-};
+  });
 
-export const marcarFeito = async (id: string, bufaloId: string, r: RegistroFeito): Promise<EstadoLida> => {
+export const marcarFeito = (id: string, bufaloId: string, r: RegistroFeito): Promise<EstadoLida> =>
+  emFila(async () => {
   const e = await ler(id);
   e.feitos[bufaloId] = r;
   e.naoReceberam = sem(e.naoReceberam, bufaloId);
@@ -131,29 +141,32 @@ export const marcarFeito = async (id: string, bufaloId: string, r: RegistroFeito
     e.deFora.push(bufaloId);
   }
   return gravar(e);
-};
+  });
 
-export const desmarcarFeito = async (id: string, bufaloId: string): Promise<EstadoLida> => {
+export const desmarcarFeito = (id: string, bufaloId: string): Promise<EstadoLida> =>
+  emFila(async () => {
   const e = await ler(id);
   delete e.feitos[bufaloId];
   e.deFora = sem(e.deFora, bufaloId);
   return gravar(e);
-};
+  });
 
-export const marcarNaoRecebeu = async (id: string, bufaloId: string): Promise<EstadoLida> => {
+export const marcarNaoRecebeu = (id: string, bufaloId: string): Promise<EstadoLida> =>
+  emFila(async () => {
   const e = await ler(id);
   delete e.feitos[bufaloId];
   if (!e.naoReceberam.includes(bufaloId)) e.naoReceberam.push(bufaloId);
   return gravar(e);
-};
+  });
 
 export const faltam = (e: EstadoLida): string[] =>
   e.config.selecao.modo === 'curral' ? [] : e.ids.filter(i => !e.feitos[i] && !e.naoReceberam.includes(i));
 
-export const encerrarLida = async (
+export const encerrarLida = (
   id: string,
   agora: Date,
-): Promise<{ feitos: number; naoReceberam: string[]; naoPassaram: string[]; totalAplicado: number; unidade: string | null }> => {
+): Promise<{ feitos: number; naoReceberam: string[]; naoPassaram: string[]; totalAplicado: number; unidade: string | null }> =>
+  emFila(async () => {
   const e = await ler(id);
   const naoPassaram = faltam(e);
   const lista = Object.values(e.feitos);
@@ -165,4 +178,4 @@ export const encerrarLida = async (
     totalAplicado: lista.reduce((s, f) => s + (f.dose ?? 0), 0),
     unidade: e.config.sanitario?.regra.unidade ?? null,
   };
-};
+  });
