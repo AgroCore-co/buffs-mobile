@@ -325,7 +325,10 @@
       "envio": "Sent to the system",
       "voltarRebanho": "Back to Herd",
       "erroEncerrar": "Could not finish. Try again.",
-      "comPesagem": "with weighing"
+      "comPesagem": "with weighing",
+      "salvarSoPesagem": "Save only the weighing?",
+      "soPesagemTexto": "{{valor}} is not saved yet. \"Go back\" discards the weight and the medicine.",
+      "simSalvarPesagem": "Yes, save only the weighing"
     }
   }
 }

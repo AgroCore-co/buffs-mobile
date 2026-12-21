@@ -9,6 +9,8 @@ import {
   contarPorLote,
   idsDaSelecao,
   desmarcarFeito,
+  desmarcarNaoRecebeu,
+  desfechoSemRemedio,
   encerrarLida,
   faltam,
   iniciarLida,
@@ -166,5 +168,21 @@ describe('lidaService', () => {
     expect(await idsDaSelecao(P, { modo: 'lista', lotes: ['g1'] }, agora)).toEqual(['b', 'a']);
     expect(await lidaAberta(P)).toBeNull();
     expect(await contarPorLote(P)).toEqual({ g1: 2, g2: 1 });
+  });
+
+  it('desmarcarNaoRecebeu devolve o animal para faltam e não mexe nos feitos', async () => {
+    const e = await iniciarLida(P, lista(), agora);
+    await marcarFeito(e.id, 'b', { hora: 'x', dose: 5 });
+    await marcarNaoRecebeu(e.id, 'a');
+    const e2 = await desmarcarNaoRecebeu(e.id, 'a');
+    expect(e2.naoReceberam).toEqual([]);
+    expect(faltam(e2)).toEqual(['a']);
+    expect(Object.keys(e2.feitos)).toEqual(['b']);
+    expect((await lidaAberta(P))!.naoReceberam).toEqual([]);
+  });
+
+  it('junto sem remédio: na pesagem conta como feito; no sanitário, como não recebeu', () => {
+    expect(desfechoSemRemedio('pesagem')).toBe('feito');
+    expect(desfechoSemRemedio('sanitario')).toBe('naoRecebeu');
   });
 });

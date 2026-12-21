@@ -13,11 +13,12 @@ import { useLida } from '../hooks/useLida';
 import { useGrupos } from '../hooks/useGrupos';
 import { useAnimaisPorId } from '../hooks/useAnimaisPorId';
 import { decidirAnimal, useEntradaTag, type DecisaoTag } from '../hooks/useEntradaTag';
-import type { EstadoLida, RegistroFeito } from '../services/lidaService';
+import { desfechoSemRemedio, type EstadoLida, type RegistroFeito } from '../services/lidaService';
 import { animaisPorIds, getAvisos, listarRemedios, type Aviso, type LinhaAnimal as Animal, type Remedio } from '../services/rebanhoService';
-import { desfazerRegistro } from '../services/manejoService';
+import { desfazerRegistro, registrarPesagem } from '../services/manejoService';
 import { getEstadoEnvio, tentarDeNovo, type EstadoEnvio } from '../services/pendingOperationsService';
 import { BarraDesfazer } from '../components/lactacao/BarraDesfazer';
+import { FolhaConfirmar } from '../components/lactacao/FolhaConfirmar';
 import { FolhaPesar, type PesagemPendente } from '../components/rebanho/FolhaPesar';
 import { FolhaMedicar } from '../components/rebanho/FolhaMedicar';
 import { EscolherEntreTags } from '../components/rebanho/EscolherEntreTags';
@@ -35,7 +36,8 @@ type Folha =
   | ({ tipo: 'medicar'; pesoAgora: number | null; pendente?: PesagemPendente } & DoAnimal)
   | { tipo: 'escolher'; animais: Animal[] }
   | { tipo: 'faltam' }
-  | { tipo: 'encerrar' };
+  | { tipo: 'encerrar' }
+  | { tipo: 'soPesagem'; animal: Animal; pendente: PesagemPendente };
 
 type Barra = { chave: string; texto: string; desfazer: () => Promise<void> };
 
@@ -197,11 +199,40 @@ export const LidaScreen = () => {
     });
   };
 
-  const naoRecebe = async (animal: Animal) => {
+  /** "Não vai receber": sai da contagem sem remédio. `idPesagem` = peso do "junto" salvo sozinho. */
+  const naoRecebe = async (animal: Animal, idPesagem?: string) => {
+    const anterior = estado.feitos[animal.id];
     setFolha(null);
     setDigitado('');
     await lida.marcarNaoRecebeu(animal.id);
-    ToastAndroid.show(t('v2.lida.naoRecebeuTxt', { tag: animal.brinco }), ToastAndroid.SHORT);
+    setBarra({
+      chave: `${animal.id}-${Date.now()}`,
+      texto: t('v2.lida.naoRecebeuTxt', { tag: animal.brinco }),
+      desfazer: async () => {
+        if (idPesagem) await desfazerRegistro('pesagens', idPesagem);
+        if (anterior) await lida.marcarFeito(animal.id, anterior);
+        else await lida.desmarcarNaoRecebeu(animal.id);
+      },
+    });
+  };
+
+  const textoPesagem = (p: { peso: number | null; escore: number | null }) =>
+    p.peso != null ? `${fmt(p.peso)} kg` : `${t('v2.escore')} ${p.escore ?? ''}`;
+
+  /** "Junto" sem o remédio: grava só a pesagem digitada. */
+  const salvarSoPesagem = async (animal: Animal, pendente: PesagemPendente) => {
+    setFolha(null);
+    try {
+      const idPesagem = await registrarPesagem({ propriedadeId, bufaloId: animal.id, ...pendente, quando: new Date() });
+      if (desfechoSemRemedio(config.tipo) === 'feito') {
+        await registrar(animal, { idPesagem, peso: pendente.peso ?? undefined }, textoPesagem(pendente));
+      } else {
+        await naoRecebe(animal, idPesagem);
+      }
+    } catch (err) {
+      console.error('LidaScreen: salvar só a pesagem', err);
+      ToastAndroid.show(t('v2.erroSalvar'), ToastAndroid.LONG);
+    }
   };
 
   const encerrar = async () => {
@@ -340,7 +371,7 @@ export const LidaScreen = () => {
             config.junto
               ? undefined
               : r => registrar(folha.animal, { idPesagem: r.idPesagem, peso: r.peso ?? undefined },
-                  r.peso != null ? `${fmt(r.peso)} kg` : `${t('v2.escore')} ${r.escore ?? ''}`)
+                  textoPesagem(r))
           }
           aoContinuar={
             config.junto
@@ -368,8 +399,17 @@ export const LidaScreen = () => {
               `${fmt(r.dose)} ${unidadeTxt}`,
             )
           }
-          onNaoRecebe={config.tipo === 'sanitario' ? () => naoRecebe(folha.animal) : undefined}
-          onFechar={() => setFolha(null)}
+          onNaoRecebe={
+            folha.pendente
+              ? () => salvarSoPesagem(folha.animal, folha.pendente!)
+              : config.tipo === 'sanitario'
+                ? () => naoRecebe(folha.animal)
+                : undefined
+          }
+          // Fechar com o peso do "junto" ainda não gravado pergunta antes de perder.
+          onFechar={() =>
+            setFolha(folha.pendente ? { tipo: 'soPesagem', animal: folha.animal, pendente: folha.pendente } : null)
+          }
         />
       )}
       {folha?.tipo === 'escolher' && (
@@ -385,6 +425,17 @@ export const LidaScreen = () => {
           animais={lida.faltam.map(id => animais[id]).filter(Boolean)}
           onEscolher={a => seguir(decidirAnimal(a, estado))}
           onFechar={() => setFolha(null)}
+        />
+      )}
+      {folha?.tipo === 'soPesagem' && (
+        <FolhaConfirmar
+          brinco={folha.animal.brinco}
+          titulo={t('v2.lida.salvarSoPesagem')}
+          subtitulo={folha.animal.nome ?? undefined}
+          texto={t('v2.lida.soPesagemTexto', { valor: textoPesagem(folha.pendente) })}
+          confirmar={t('v2.lida.simSalvarPesagem')}
+          onConfirmar={() => salvarSoPesagem(folha.animal, folha.pendente)}
+          onVoltar={() => setFolha(null)}
         />
       )}
       {folha?.tipo === 'encerrar' && (

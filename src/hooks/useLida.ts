@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ConfigLida,
   desmarcarFeito,
+  desmarcarNaoRecebeu,
   encerrarLida,
   EstadoLida,
   faltam as calcularFaltam,
@@ -56,6 +57,12 @@ export function useLida(propriedadeId: string | null) {
     },
     [estado],
   );
+  const voltarAFaltar = useCallback(
+    async (bufaloId: string) => {
+      if (estado) setEstado(await desmarcarNaoRecebeu(estado.id, bufaloId));
+    },
+    [estado],
+  );
   const encerrar = useCallback(
     async (agora: Date) => {
       if (!estado) return null;
@@ -73,6 +80,7 @@ export function useLida(propriedadeId: string | null) {
     marcarFeito: marcar,
     desmarcarFeito: desmarcar,
     marcarNaoRecebeu: naoRecebeu,
+    desmarcarNaoRecebeu: voltarAFaltar,
     encerrar,
     faltam: estado ? calcularFaltam(estado) : [],
   };

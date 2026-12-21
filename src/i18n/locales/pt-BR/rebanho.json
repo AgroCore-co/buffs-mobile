@@ -325,7 +325,10 @@
       "envio": "Envio ao sistema",
       "voltarRebanho": "Voltar ao Rebanho",
       "erroEncerrar": "Não foi possível encerrar. Tente de novo.",
-      "comPesagem": "com pesagem"
+      "comPesagem": "com pesagem",
+      "salvarSoPesagem": "Salvar só a pesagem?",
+      "soPesagemTexto": "{{valor}} ainda não foi salvo. \"Voltar\" descarta o peso e o remédio.",
+      "simSalvarPesagem": "Sim, salvar só a pesagem"
     }
   }
 }

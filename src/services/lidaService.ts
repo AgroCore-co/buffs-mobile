@@ -171,6 +171,21 @@ export const marcarNaoRecebeu = (id: string, bufaloId: string): Promise<EstadoLi
   return gravar(e);
   });
 
+/** Desfaz "não vai receber": o animal volta para quem falta. */
+export const desmarcarNaoRecebeu = (id: string, bufaloId: string): Promise<EstadoLida> =>
+  emFila(async () => {
+  const e = await ler(id);
+  e.naoReceberam = sem(e.naoReceberam, bufaloId);
+  return gravar(e);
+  });
+
+/**
+ * "Junto" em que o animal fica sem o remédio (não vai receber, ou fechou a folha e salvou só o peso):
+ * a pesagem vale sozinha. Na lida de pesagem o animal está feito; na de sanitário, não recebeu.
+ */
+export const desfechoSemRemedio = (tipo: TipoLida): 'feito' | 'naoRecebeu' =>
+  tipo === 'pesagem' ? 'feito' : 'naoRecebeu';
+
 export const faltam = (e: EstadoLida): string[] =>
   e.config.selecao.modo === 'curral' ? [] : e.ids.filter(i => !e.feitos[i] && !e.naoReceberam.includes(i));
 
