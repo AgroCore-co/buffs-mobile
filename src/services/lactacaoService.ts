@@ -308,8 +308,6 @@ export const getMediaBufala = async (
   return { media: ultimas?.media ?? null, qtdOrdenhas: total?.total ?? 0 };
 };
 
-// registrarColetaApi mora em coletaService; reexportado por compatibilidade.
-export { registrarColetaApi } from './coletaService';
 
 export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload): Promise<string> => {
   const id = uuid.v4() as string;
@@ -349,7 +347,8 @@ export const getUltimoTanque = async (
 export const encerrarLactacao = async (idCiclo: string | number) => {
   if (!idCiclo) throw new Error("ID do ciclo é obrigatório.");
 
-  const hoje = new Date().toISOString().split("T")[0];
+  // Dia local do aparelho: depois das 21h o dia em UTC já é o seguinte.
+  const hoje = diaLocal(new Date());
   const now = new Date().toISOString();
 
   const existing = await queryFirst<{ _raw: string }>(

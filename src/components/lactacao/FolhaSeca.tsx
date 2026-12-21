@@ -4,14 +4,14 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { colors } from '../../styles/colors';
 import type { LinhaOrdenha } from '../../services/ordenhaListaService';
-import { diaLocal } from '../../utils/lactacaoRegras';
 import { EtiquetaBrinco } from './EtiquetaBrinco';
 import { FolhaBase, estilosFolha as s } from './FolhaBase';
 
 type Props = { linha: LinhaOrdenha; onFechar: () => void };
 
+// Parto e secagem são datas sem hora: vale o dia escrito, como na lista (textos.ts).
 const data = (d: string | null, vazio: string) =>
-  d ? dayjs(diaLocal(d)).format('DD/MM/YYYY') : vazio;
+  d ? dayjs(d.slice(0, 10)).format('DD/MM/YYYY') : vazio;
 
 /** Folha só de leitura de uma búfala seca. */
 export const FolhaSeca: React.FC<Props> = ({ linha, onFechar }) => {

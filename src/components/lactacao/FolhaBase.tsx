@@ -1,6 +1,7 @@
-import React, { useCallback, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { Keyboard, StyleSheet } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, BottomSheetView, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../styles/colors';
 
 type Props = { onFechar: () => void; children: React.ReactNode };
@@ -8,6 +9,13 @@ type Props = { onFechar: () => void; children: React.ReactNode };
 /** Moldura comum das folhas da búfala: altura pelo conteúdo, fecha ao arrastar ou tocar fora. */
 export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
   const ref = useRef<BottomSheet>(null);
+  const insets = useSafeAreaInsets();
+  // Fechar o teclado pela seta do Android não tira o foco do campo: a folha voltaria
+  // a ficar esticada até o topo. Volta para a altura do conteúdo.
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => ref.current?.snapToIndex(0));
+    return () => sub.remove();
+  }, []);
   const aoMudar = useCallback((i: number) => { if (i === -1) onFechar(); }, [onFechar]);
   const fundo = useCallback(
     (p: BottomSheetBackdropProps) => (
@@ -22,9 +30,12 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
       enableDynamicSizing
       enablePanDownToClose
       onChange={aoMudar}
-      keyboardBehavior="interactive"
+      // Com o teclado aberto a folha ocupa a altura toda: o botão Salvar fica à vista.
+      // O manifesto usa adjustPan, então o modo da folha precisa ser o mesmo.
+      keyboardBehavior="fillParent"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
+      android_keyboardInputMode="adjustPan"
+      topInset={insets.top}
       backgroundStyle={styles.fundo}
       handleIndicatorStyle={styles.grab}
       backdropComponent={fundo}

@@ -6,6 +6,8 @@ export const colors = {
     dark: "#F2B84D",
     static: "#F59E0B",
     warningFade: "#fae39d4b",
+    /** Faixa da barra de status (hora e notificações) acima do topo amarelo. */
+    statusBar: "#FFE3A8",
   },
 
   // === TEXTO ===

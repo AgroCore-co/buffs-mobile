@@ -1,6 +1,6 @@
 import i18next from 'i18next';
 import ptLactacao from '../../../i18n/locales/pt-BR/lactacao.json';
-import { textoLinha } from '../textos';
+import { quandoRegistro, textoLinha } from '../textos';
 import type { LinhaOrdenha } from '../../../services/ordenhaListaService';
 
 const agora = new Date(2026, 11, 17, 8, 0, 0); // 17/12/2026 08:00 (manhã)
@@ -47,5 +47,19 @@ describe('textoLinha', () => {
   it('sem nenhuma ordenha', () => {
     const l = { ...base, ultimaOrdenha: null };
     expect(textoLinha(l, agora, t).abaixo).toBe('Ainda sem ordenha');
+  });
+});
+
+describe('quandoRegistro', () => {
+  const noite = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+  it('hoje, ontem e outra data, com a hora', () => {
+    expect(quandoRegistro(noite(17, 7), agora, t)).toBe('hoje às 7h');
+    expect(quandoRegistro(noite(16, 18), agora, t)).toBe('ontem às 18h');
+    expect(quandoRegistro(noite(15, 18, 30), agora, t)).toBe('15/12 às 18h30');
+  });
+  it('meia-noite local (data sem hora, vinda do servidor) mostra só o dia', () => {
+    expect(quandoRegistro(noite(16, 0), agora, t)).toBe('ontem');
+    expect(quandoRegistro(noite(17, 0), agora, t)).toBe('hoje');
+    expect(quandoRegistro(noite(10, 0), agora, t)).toBe('10/12');
   });
 });

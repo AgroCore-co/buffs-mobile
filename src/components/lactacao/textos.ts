@@ -56,3 +56,23 @@ export function textoLinha(
     direita: diasTxt,
   };
 }
+
+/**
+ * Quando foi um registro (tanque): "hoje às 18h", "ontem às 18h", "16/12 às 18h30".
+ * Data à meia-noite local é dia sem hora (veio do servidor): mostra só o dia.
+ */
+export function quandoRegistro(dt: string, agora: Date, t: TFunction<'lactacao'>): string {
+  const d = dayjs(new Date(normalizarDataHora(dt)));
+  const hoje = dayjs(agora).format('YYYY-MM-DD');
+  const dia = d.format('YYYY-MM-DD');
+  const tipo =
+    dia === hoje ? 'hoje' : dia === dayjs(hoje).subtract(1, 'day').format('YYYY-MM-DD') ? 'ontem' : 'data';
+  const data = d.format('DD/MM');
+  if (d.hour() === 0 && d.minute() === 0) {
+    return tipo === 'data' ? data : t(`v2.${tipo}`);
+  }
+  const horaTxt = d.minute() === 0 ? `${d.hour()}h` : `${d.hour()}h${d.format('mm')}`;
+  if (tipo === 'hoje') return t('v2.hojeAs', { hora: horaTxt });
+  if (tipo === 'ontem') return t('v2.ontemAs', { hora: horaTxt });
+  return t('v2.dataAs', { data, hora: horaTxt });
+}

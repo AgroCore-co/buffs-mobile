@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconeBusca, IconeVoltar } from '../../icons/linha';
 import { colors } from '../../styles/colors';
 import type { Industria } from '../../services/lactacaoService';
@@ -27,6 +28,8 @@ const semAcento = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 export const TelaEscolherLaticinio: React.FC<Props> = ({ industrias, usos, marcado, onEscolher, onVoltar }) => {
   const { t } = useTranslation('lactacao');
   const [busca, setBusca] = useState('');
+  // Modal com barra de status transparente: o topo desce o tamanho da barra.
+  const insets = useSafeAreaInsets();
 
   const ultima = useMemo(() => new Map(usos.map((u) => [u.idIndustria, u.ultimaColeta])), [usos]);
 
@@ -55,7 +58,7 @@ export const TelaEscolherLaticinio: React.FC<Props> = ({ industrias, usos, marca
   return (
     <Modal visible animationType="slide" onRequestClose={onVoltar} statusBarTranslucent>
       <View style={styles.tela}>
-        <View style={styles.topo}>
+        <View style={[styles.topo, { paddingTop: insets.top + 8 }]}>
           <TouchableOpacity
             style={styles.voltar}
             onPress={onVoltar}
@@ -116,7 +119,6 @@ const styles = StyleSheet.create({
   topo: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 36,
     paddingHorizontal: 6,
     paddingBottom: 6,
     borderBottomWidth: 1,

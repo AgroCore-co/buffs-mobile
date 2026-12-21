@@ -45,4 +45,17 @@ describe('encerrarLactacao', () => {
     const raw = JSON.parse(rawParam);
     expect(raw.status).toBe('seco');
   });
+
+  it('a data da secagem é o dia local, não o dia em UTC (23h50 aqui já é o dia seguinte em UTC)', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 11, 20, 23, 50, 0)); // 20/12 às 23h50 no fuso do aparelho
+    try {
+      await encerrarLactacao('c1');
+    } finally {
+      jest.useRealTimers();
+    }
+    const raw = JSON.parse(mockExecute.mock.calls[0][1][1]);
+    expect(raw.dtSecagemReal).toBe('2026-12-20');
+    expect(mockEnqueue.mock.calls[0][2].dtSecagemReal).toBe('2026-12-20');
+  });
 });
