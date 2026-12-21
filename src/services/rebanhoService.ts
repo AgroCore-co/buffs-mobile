@@ -23,6 +23,8 @@ export type LinhaAnimal = {
 export type Aviso = {
   tipo: 'prenha' | 'lactacao' | 'tratamento' | 'pesagemAntiga' | 'inativo';
   texto: string;
+  /** Só em `pesagemAntiga` com pesagem: dias desde a última (sem pesagem = ausente). */
+  dias?: number;
 };
 
 export type Ficha = {
@@ -188,6 +190,7 @@ export const getAvisos = async (bufaloId: string, agora: Date): Promise<Aviso[]>
     avisos.push({
       tipo: 'pesagemAntiga',
       texto: dias === null ? 'Sem pesagem' : `Pesagem há ${dias} dias`,
+      ...(dias === null ? {} : { dias }),
     });
   }
   return avisos;

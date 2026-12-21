@@ -1,0 +1,215 @@
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { useTranslation } from 'react-i18next';
+import { colors } from '../../styles/colors';
+import { EtiquetaBrinco } from '../lactacao/EtiquetaBrinco';
+import { CampoNumeroGrande } from '../lactacao/CampoNumeroGrande';
+import { LinhaOpcional } from '../lactacao/LinhaOpcional';
+import { FolhaBase, RolarAoAbrir, estilosFolha as s } from '../lactacao/FolhaBase';
+import { registrarPesagem } from '../../services/manejoService';
+import type { Aviso, LinhaAnimal } from '../../services/rebanhoService';
+import { AvisosAnimal } from './AvisosAnimal';
+import { diferencaDoUltimo, validarPeso } from './validacaoManejo';
+
+export type AnotarPesagem = 'pesoEscore' | 'peso' | 'escore';
+export type ExtrasPesagem = { corPelagem?: string; formatoChifre?: string; porteCorporal?: string };
+
+/** Pesagem digitada que ainda não foi gravada (fluxo "medicar junto"). */
+export type PesagemPendente = {
+  peso: number | null;
+  escore: number | null;
+  tipoPesagem: string;
+  extras?: ExtrasPesagem;
+};
+
+type Props = {
+  animal: LinhaAnimal;
+  propriedadeId: string;
+  avisos?: Aviso[];
+  config: { anotar: AnotarPesagem; tipoPesagem: string };
+  /** Grava a pesagem sozinha e avisa. Não é chamado quando `aoContinuar` está presente. */
+  onSalvo?: (r: { idPesagem: string; peso: number | null; escore: number | null }) => void;
+  /**
+   * Fluxo "medicar junto": NÃO grava. Entrega a pesagem digitada ao pai, que mostra a
+   * FolhaMedicar com `pesoAgora` = peso digitado e `pesagemPendente` (gravação com registrarJunto).
+   */
+  aoContinuar?: (p: PesagemPendente) => void;
+  onFechar: () => void;
+};
+
+const ESCORES = [1, 2, 3, 4, 5];
+
+/** Pesagem de um animal: peso grande, diferença da última, escore 1-5 e extras opcionais. */
+export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, config, onSalvo, aoContinuar, onFechar }) => {
+  const { t } = useTranslation('rebanho');
+  const comPeso = config.anotar !== 'escore';
+  const comEscore = config.anotar !== 'peso';
+  const [pesoTxt, setPesoTxt] = useState('');
+  const [escore, setEscore] = useState<number | null>(null);
+  const [extrasAbertos, setExtrasAbertos] = useState(false);
+  const [extras, setExtras] = useState({ corPelagem: '', formatoChifre: '', porteCorporal: '' });
+  const [confirmando, setConfirmando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const peso = useMemo(() => (comPeso ? validarPeso(pesoTxt, animal.ultimoPeso) : null), [comPeso, pesoTxt, animal.ultimoPeso]);
+  const dif = peso?.ok ? diferencaDoUltimo(peso.valor, animal.ultimoPeso) : null;
+
+  const textoBotao = (): string => {
+    const p = peso?.ok ? String(peso.valor).replace('.', ',') : '';
+    if (aoContinuar) return t('v2.continuarMedicar');
+    if (comPeso && comEscore && escore != null) return t('v2.salvarPesagem', { peso: p, escore });
+    if (comPeso) return t('v2.salvarSoPeso', { peso: p });
+    return t('v2.salvarSoEscore', { escore: escore ?? '' });
+  };
+
+  const mudarPeso = (v: string) => {
+    setPesoTxt(v);
+    setConfirmando(false);
+    setErro(null);
+  };
+
+  const montar = (): PesagemPendente | null => {
+    if (comPeso && peso && !peso.ok) {
+      setErro(t(peso.erro === 'vazio' ? 'v2.erroPeso' : 'v2.erroPesoInvalido'));
+      return null;
+    }
+    if (config.anotar === 'escore' && escore == null) {
+      setErro(t('v2.erroEscore'));
+      return null;
+    }
+    const limpo = Object.fromEntries(Object.entries(extras).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, v.trim()]));
+    return {
+      peso: peso?.ok ? peso.valor : null,
+      escore: comEscore ? escore : null,
+      tipoPesagem: config.tipoPesagem,
+      extras: Object.keys(limpo).length ? limpo : undefined,
+    };
+  };
+
+  const salvar = async (jaConfirmado: boolean) => {
+    if (salvando) return;
+    const p = montar();
+    if (!p) return;
+    if (peso?.ok && peso.estranho && !jaConfirmado) {
+      setConfirmando(true);
+      return;
+    }
+    if (aoContinuar) {
+      aoContinuar(p);
+      return;
+    }
+    setSalvando(true);
+    try {
+      const idPesagem = await registrarPesagem({ propriedadeId, bufaloId: animal.id, ...p, quando: new Date() });
+      onSalvo?.({ idPesagem, peso: p.peso, escore: p.escore });
+    } catch {
+      setErro(t('v2.erroSalvar'));
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <FolhaBase onFechar={onFechar}>
+      <View style={s.quem}>
+        <EtiquetaBrinco brinco={animal.brinco} situacao="neutra" tamanho="folha" />
+        <View style={s.quemTxt}>
+          <Text style={s.nome}>{animal.nome ?? animal.brinco}</Text>
+        </View>
+      </View>
+      {avisos ? <AvisosAnimal avisos={avisos} /> : null}
+
+      {comPeso && (
+        <>
+          <CampoNumeroGrande valor={pesoTxt} onMudar={mudarPeso} unidade="kg" />
+          {dif != null && (
+            <Text style={styles.dif}>
+              {t('v2.kgDesdeUltima', { sinal: dif >= 0 ? '+' : '−', kg: String(Math.abs(dif)).replace('.', ',') })}
+            </Text>
+          )}
+        </>
+      )}
+
+      {comEscore && (
+        <View style={styles.bloco}>
+          <Text style={styles.rotulo}>{t('v2.escore')}</Text>
+          <View style={styles.escores}>
+            {ESCORES.map(n => (
+              <TouchableOpacity
+                key={n}
+                style={[styles.escore, escore === n && styles.escoreOn]}
+                onPress={() => setEscore(escore === n ? null : n)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: escore === n }}
+              >
+                <Text style={styles.escoreTxt}>{n}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
+      <LinhaOpcional rotulo={t('v2.pelagemChifrePorte')} valor="" onPress={() => setExtrasAbertos(v => !v)} apagado />
+      {extrasAbertos && (
+        <View style={styles.extras}>
+          <RolarAoAbrir />
+          <BottomSheetTextInput style={styles.input} placeholder={t('v2.pelagem')} placeholderTextColor={colors.text.placeholder}
+            value={extras.corPelagem} onChangeText={v => setExtras(e => ({ ...e, corPelagem: v }))} />
+          <BottomSheetTextInput style={styles.input} placeholder={t('v2.chifre')} placeholderTextColor={colors.text.placeholder}
+            value={extras.formatoChifre} onChangeText={v => setExtras(e => ({ ...e, formatoChifre: v }))} />
+          <BottomSheetTextInput style={styles.input} placeholder={t('v2.porte')} placeholderTextColor={colors.text.placeholder}
+            value={extras.porteCorporal} onChangeText={v => setExtras(e => ({ ...e, porteCorporal: v }))} />
+        </View>
+      )}
+
+      {confirmando ? (
+        <View style={styles.estranho}>
+          <Text style={styles.estranhoTxt}>{t('v2.pesoEstranho', { ultimo: String(animal.ultimoPeso ?? '').replace('.', ',') })}</Text>
+          <TouchableOpacity style={[s.botao, salvando && s.botaoOff]} disabled={salvando} onPress={() => salvar(true)}>
+            <Text style={s.botaoTxt}>{t('v2.simSalvar')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[s.botao, s.botaoVazado]} onPress={() => setConfirmando(false)}>
+            <Text style={s.botaoTxt}>{t('v2.corrigir')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity style={[s.botao, salvando && s.botaoOff]} disabled={salvando} onPress={() => salvar(false)} accessibilityRole="button">
+          <Text style={s.botaoTxt}>{textoBotao()}</Text>
+        </TouchableOpacity>
+      )}
+      {erro ? <Text style={s.erro}>{erro}</Text> : null}
+    </FolhaBase>
+  );
+};
+
+const styles = StyleSheet.create({
+  dif: { textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.text.muted, marginTop: 4, marginBottom: 8 },
+  bloco: { marginTop: 6, marginBottom: 6 },
+  rotulo: { fontSize: 15, color: colors.text.muted, marginBottom: 6 },
+  escores: { flexDirection: 'row', gap: 8 },
+  escore: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.border.default,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  escoreOn: { borderColor: colors.brand.dark, backgroundColor: colors.brand.primary },
+  escoreTxt: { fontSize: 18, fontWeight: '800', color: colors.text.accent },
+  extras: { gap: 8, paddingBottom: 6 },
+  input: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.border.default,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 15,
+    color: colors.text.accent,
+  },
+  estranho: { marginTop: 8 },
+  estranhoTxt: { fontSize: 15, fontWeight: '700', color: colors.status.warningText, textAlign: 'center' },
+});
