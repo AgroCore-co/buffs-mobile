@@ -6,6 +6,7 @@ import {
   valorForaDoComum,
   quandoFoiOrdenha,
   normalizarDataHora,
+  meioDiaLocal,
   LIMITE_OCORRENCIA,
   LIMITE_PAGINA,
 } from '../lactacaoRegras';
@@ -21,6 +22,11 @@ describe('lactacaoRegras', () => {
     expect(normalizarDataHora('2026-12-17 03:00:00+00')).toBe('2026-12-17T03:00:00+00:00');
     expect(normalizarDataHora('2026-12-17T03:00:00.000Z')).toBe('2026-12-17T03:00:00.000Z');
     expect(normalizarDataHora('2026-12-17')).toBe('2026-12-17');
+  });
+  it('meioDiaLocal: o instante das 12:00 locais do dia, que continua no mesmo dia local', () => {
+    expect(meioDiaLocal('2026-12-27')).toBe(new Date(2026, 11, 27, 12, 0, 0).toISOString());
+    expect(diaLocal(meioDiaLocal('2026-12-27'))).toBe('2026-12-27');
+    expect(diaLocal(meioDiaLocal('2027-01-01'))).toBe('2027-01-01');
   });
   it('diaLocal', () => {
     expect(diaLocal('2026-12-17 03:00:00+00')).toBe('2026-12-17');

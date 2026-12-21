@@ -2,7 +2,7 @@ import { execute, queryAll, queryFirst } from '../database/db';
 import { enqueue, removerOperacoesDoRegistro } from './pendingOperationsService';
 import { zootecService } from './zootecnicoService';
 import { sanitarioService } from './sanitarioService';
-import { diaLocal } from '../utils/lactacaoRegras';
+import { diaLocal, meioDiaLocal } from '../utils/lactacaoRegras';
 import { motivoBaixa } from '../utils/rebanhoRegras';
 
 export interface NovaPesagem {
@@ -22,6 +22,7 @@ export interface NovaMedicacao {
   dosagem: number;
   unidade: string;
   doenca?: string;
+  /** Dia do retorno (YYYY-MM-DD); vai ao servidor como o meio-dia local desse dia. */
   dtRetorno?: string | null;
   quando: Date;
 }
@@ -58,7 +59,8 @@ async function inserirPesagem(p: NovaPesagem): Promise<string> {
 }
 
 async function inserirMedicacao(p: NovaMedicacao): Promise<string> {
-  const dtRetorno = p.dtRetorno ?? null;
+  // Data pura vira meio-dia local: o servidor guarda em UTC e meia-noite voltaria um dia antes no pull.
+  const dtRetorno = p.dtRetorno ? (/^\d{4}-\d{2}-\d{2}$/.test(p.dtRetorno) ? meioDiaLocal(p.dtRetorno) : p.dtRetorno) : null;
   const r = await sanitarioService.add({
     idBufalo: p.bufaloId,
     idPropriedade: p.propriedadeId,

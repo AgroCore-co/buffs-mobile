@@ -43,6 +43,9 @@ const medicacaoBase = {
   quando,
 };
 
+// Retorno vai como o meio-dia local do dia escolhido: o servidor guarda em UTC e o dia local não muda.
+const meioDia27 = new Date(2026, 11, 27, 12, 0, 0).toISOString();
+
 /** Simula o envio: markSynced apaga a operação da fila. */
 const simularEnvio = () => execute('DELETE FROM pending_operations');
 
@@ -87,13 +90,20 @@ describe('registrarPesagem', () => {
 });
 
 describe('registrarMedicacao', () => {
+  it('retorno para amanhã (meio-dia local) aparece como próximo, no dia certo', async () => {
+    await registrarMedicacao({ ...medicacaoBase, dtRetorno: '2026-12-21' });
+    const [r] = await listarRetornos(P, new Date('2026-12-20T22:30:00-03:00'));
+    expect(r.situacao).toBe('proximo');
+    expect(r.dtRetorno).toBe(new Date(2026, 11, 21, 12, 0, 0).toISOString());
+  });
+
   it('grava as colunas e enfileira eventos_sanitarios CREATE com os campos da API', async () => {
     const id = await registrarMedicacao(medicacaoBase);
 
     const row = await queryFirst<any>('SELECT * FROM eventos_sanitarios WHERE id = ?', [id]);
     expect(row).toMatchObject({
       bufaloId: B, propriedadeId: P, idMedicao: 'm1', dosagem: 10, unidade: 'mL',
-      dtAplicacao: quando.toISOString(), dtRetorno: '2026-12-27', necessitaRetorno: 1,
+      dtAplicacao: quando.toISOString(), dtRetorno: meioDia27, necessitaRetorno: 1,
     });
 
     const [op] = await ops();
@@ -107,7 +117,7 @@ describe('registrarMedicacao', () => {
       unidade_medida: 'mL',
       doenca: 'Mastite',
       necessita_retorno: true,
-      dtRetorno: '2026-12-27',
+      dtRetorno: meioDia27,
     });
   });
 

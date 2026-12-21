@@ -10,6 +10,7 @@ import { DatePickerModal } from '../DatePickerModal';
 import { cumprirRetorno, encerrarRetorno } from '../../services/manejoService';
 import type { LinhaRetorno } from '../../services/rebanhoService';
 import { validarDose } from './validacaoManejo';
+import { diaDoRetorno, primeiroDiaRetorno } from '../../utils/rebanhoRegras';
 
 export type RetornoSalvo =
   | { tipo: 'aplicado'; idNovo: string; dose: number }
@@ -119,7 +120,8 @@ export const FolhaRetorno: React.FC<Props> = ({ retorno, propriedadeId, onSalvo,
       <DatePickerModal
         visible={pickerAberto}
         onClose={() => setPickerAberto(false)}
-        onSelectDate={iso => setNovoRetorno(dayjs(iso).format('YYYY-MM-DD'))}
+        minDate={dayjs(primeiroDiaRetorno(new Date())).toDate()}
+        onSelectDate={iso => setNovoRetorno(diaDoRetorno(iso, new Date()))}
       />
     </FolhaBase>
   );

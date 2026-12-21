@@ -11,7 +11,7 @@ import { FolhaBase, estilosFolha as s } from '../lactacao/FolhaBase';
 import { DatePickerModal } from '../DatePickerModal';
 import { registrarJunto, registrarMedicacao } from '../../services/manejoService';
 import type { Aviso, LinhaAnimal, Remedio } from '../../services/rebanhoService';
-import { calcularDose, textoConta } from '../../utils/rebanhoRegras';
+import { calcularDose, diaDoRetorno, primeiroDiaRetorno, textoConta } from '../../utils/rebanhoRegras';
 import { AvisosAnimal } from './AvisosAnimal';
 import type { PesagemPendente } from './FolhaPesar';
 import { validarDose } from './validacaoManejo';
@@ -177,7 +177,8 @@ export const FolhaMedicar: React.FC<Props> = ({
       <DatePickerModal
         visible={pickerAberto}
         onClose={() => setPickerAberto(false)}
-        onSelectDate={iso => setRetorno(dayjs(iso).format('YYYY-MM-DD'))}
+        minDate={dayjs(primeiroDiaRetorno(new Date())).toDate()}
+        onSelectDate={iso => setRetorno(diaDoRetorno(iso, new Date()))}
       />
     </FolhaBase>
   );

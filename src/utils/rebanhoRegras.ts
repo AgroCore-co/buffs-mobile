@@ -102,6 +102,16 @@ export const situacaoRetorno = (
   return 'depois';
 };
 
+/** Primeiro dia que o retorno aceita: amanhã (o servidor exige retorno depois da aplicação). */
+export const primeiroDiaRetorno = (agora: Date): string => dayjs(diaLocal(agora)).add(1, 'day').format('YYYY-MM-DD');
+
+/** Dia do retorno a partir do que o calendário devolveu; nunca antes de amanhã. */
+export const diaDoRetorno = (isoEscolhido: string, agora: Date): string => {
+  const dia = diaLocal(isoEscolhido);
+  const minimo = primeiroDiaRetorno(agora);
+  return dia < minimo ? minimo : dia;
+};
+
 export const motivoBaixa = (
   motivo: 'Morte' | 'Venda' | 'Abate' | 'Descarte',
   detalhe: string,

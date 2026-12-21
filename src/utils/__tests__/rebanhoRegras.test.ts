@@ -7,6 +7,8 @@ import {
   diasDesde,
   pesagemAntiga,
   situacaoRetorno,
+  diaDoRetorno,
+  primeiroDiaRetorno,
   motivoBaixa,
   RegraDose,
 } from '../rebanhoRegras';
@@ -87,6 +89,33 @@ describe('datas', () => {
     expect(situacaoRetorno('2026-12-21', agora)).toBe('proximo');
     expect(situacaoRetorno('2026-12-27', agora)).toBe('proximo');
     expect(situacaoRetorno('2026-12-28', agora)).toBe('depois');
+  });
+  it('situacaoRetorno com o instante do meio-dia local (como o app grava e o servidor devolve)', () => {
+    const meioDia = (d: number) => new Date(2026, 11, d, 12, 0, 0).toISOString();
+    expect(situacaoRetorno(meioDia(19), agora)).toBe('atrasado');
+    expect(situacaoRetorno(meioDia(20), agora)).toBe('hoje');
+    expect(situacaoRetorno(meioDia(21), agora)).toBe('proximo');
+    expect(situacaoRetorno(meioDia(27), agora)).toBe('proximo');
+    expect(situacaoRetorno(meioDia(28), agora)).toBe('depois');
+    // formato do servidor (timestamptz em UTC), já normalizado pelos extras
+    const servidor = new Date(2026, 11, 21, 12, 0, 0).toISOString().replace('T', ' ').replace(/\.000Z$/, '+00');
+    expect(situacaoRetorno(servidor, agora)).toBe('proximo');
+  });
+});
+
+describe('dia do retorno', () => {
+  it('primeiroDiaRetorno é amanhã (o servidor exige retorno depois da aplicação)', () => {
+    expect(primeiroDiaRetorno(agora)).toBe('2026-12-21');
+    expect(primeiroDiaRetorno(new Date(2026, 11, 31, 23, 30))).toBe('2027-01-01');
+  });
+  it('diaDoRetorno nunca fica antes de amanhã', () => {
+    // picker confirmado sem mexer devolve "agora"
+    expect(diaDoRetorno(agora.toISOString(), agora)).toBe('2026-12-21');
+    expect(diaDoRetorno(new Date(2026, 11, 10, 0, 0).toISOString(), agora)).toBe('2026-12-21');
+    // às 23:30, hoje ainda vira amanhã
+    const noite = new Date(2026, 11, 20, 23, 30);
+    expect(diaDoRetorno(new Date(2026, 11, 20, 0, 0).toISOString(), noite)).toBe('2026-12-21');
+    expect(diaDoRetorno(new Date(2026, 11, 27, 0, 0).toISOString(), agora)).toBe('2026-12-27');
   });
 });
 

@@ -12,9 +12,10 @@ interface DatePickerModalProps {
   onClose: () => void;
   onSelectDate: (date: string) => void; // Retorna a data selecionada em ISO
   maxDate?: Date; // última data escolhível (ex.: hoje)
+  minDate?: Date; // primeira data escolhível (ex.: amanhã)
 }
 
-export function DatePickerModal({ visible, date, onClose, onSelectDate, maxDate }: DatePickerModalProps) {
+export function DatePickerModal({ visible, date, onClose, onSelectDate, maxDate, minDate }: DatePickerModalProps) {
     let today = new Date();
     const defaultStyles = useDefaultStyles();
     const [selectedDate, setSelectedDate] = useState<DateType>();
@@ -31,6 +32,7 @@ export function DatePickerModal({ visible, date, onClose, onSelectDate, maxDate 
           onChange={({ date }) =>  setSelectedDate(date)}
           locale="pt-br"
           maxDate={maxDate}
+          minDate={minDate}
           monthCaptionFormat="full"
           styles={{
             ...defaultStyles,

@@ -32,11 +32,12 @@ export const diasDeLactacao = (
   agora: Date,
 ): number => dayjs(diaLocal(dtSecagemReal ?? agora)).diff(dayjs(diaLocal(dtParto)), 'day');
 
+/** Instante ISO das 12:00 locais do dia (YYYY-MM-DD): em UTC continua no mesmo dia local. */
+export const meioDiaLocal = (dia: string): string => dayjs(`${dia}T12:00:00`).toDate().toISOString();
+
 /** Data/hora ISO do registro: agora se for hoje, senão o dia escolhido às 12:00 locais. */
 export const dataHoraRegistro = (diaEscolhido: string, agora: Date): string =>
-  diaEscolhido === diaLocal(agora)
-    ? agora.toISOString()
-    : dayjs(`${diaEscolhido}T12:00:00`).toDate().toISOString();
+  diaEscolhido === diaLocal(agora) ? agora.toISOString() : meioDiaLocal(diaEscolhido);
 
 export const valorForaDoComum = (
   valor: number,
