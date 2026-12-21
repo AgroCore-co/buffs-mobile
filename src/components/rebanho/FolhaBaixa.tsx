@@ -10,9 +10,9 @@ import { FolhaBase, estilosFolha as s } from '../lactacao/FolhaBase';
 import { DatePickerModal } from '../DatePickerModal';
 import { darBaixa, type MotivoBaixa } from '../../services/manejoService';
 import { dataBaixaValida } from './validacaoNovo';
+import { DETALHE_BAIXA_MAX } from '../../utils/rebanhoRegras';
 
 const MOTIVOS: MotivoBaixa[] = ['Morte', 'Venda', 'Abate', 'Descarte'];
-const DETALHE_MAX = 200; // motivo + detalhe cabem em 255
 
 type Props = {
   animal: { id: string; brinco: string; nome: string | null };
@@ -83,7 +83,7 @@ export const FolhaBaixa: React.FC<Props> = ({ animal, onConfirmado, onFechar }) 
         onChangeText={setDetalhe}
         placeholder={t('v2.baixa.detalhe')}
         placeholderTextColor={colors.text.placeholder}
-        maxLength={DETALHE_MAX}
+        maxLength={DETALHE_BAIXA_MAX}
       />
 
       {erro ? <Text style={s.erro}>{erro}</Text> : null}

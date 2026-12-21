@@ -11,7 +11,7 @@ import { useNfcScan } from '../../hooks/useNfcScan';
 import { createBufalo, getBufaloByBrincoAndSexo, getRacas } from '../../services/bufaloService';
 import { registrarPesagem } from '../../services/manejoService';
 import { buscarPorTag, racasMaisUsadas, sugestoesDaMae, type LinhaAnimal } from '../../services/rebanhoService';
-import { BRINCO_MAX, pesagemAoNascer, validarNovo } from './validacaoNovo';
+import { BRINCO_MAX, NOME_MAX, nomeParaEnvio, pesagemAoNascer, validarNovo } from './validacaoNovo';
 import { estilosLida as e } from './estilosLida';
 
 type Origem = 'nasceu' | 'comprado';
@@ -143,7 +143,7 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
         }
       }
       const payload = {
-        nome: nome.trim(),
+        nome: nomeParaEnvio(nome, brinco),
         brinco: brinco.trim(),
         microchip: origem === 'comprado' ? microchip.trim() : '',
         dt_nascimento: nascimento,
@@ -316,7 +316,7 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
       {extrasAbertos && (
         <View style={styles.extras}>
           <RolarAoAbrir />
-          <BottomSheetTextInput style={e.input} value={nome} onChangeText={setNome} placeholder={t('v2.novo.nome')} placeholderTextColor={colors.text.placeholder} />
+          <BottomSheetTextInput style={e.input} value={nome} onChangeText={setNome} maxLength={NOME_MAX} placeholder={t('v2.novo.nome')} placeholderTextColor={colors.text.placeholder} />
           {origem === 'nasceu' ? (
             <>
               <BottomSheetTextInput

@@ -8,6 +8,12 @@ export type DadosNovo = {
   maeId?: string | null;
 };
 export const BRINCO_MAX = 10;
+/** bufalo.nome é varchar(20) e obrigatório no servidor. */
+export const NOME_MAX = 20;
+
+/** Nome enviado ao servidor: o digitado (até 20) ou, se vazio, a tag. */
+export const nomeParaEnvio = (nome: string, brinco: string): string =>
+  (nome.trim() || brinco.trim()).slice(0, NOME_MAX);
 
 /** Tag obrigatória (até 10), sexo obrigatório, mãe obrigatória em "nasceu aqui". */
 export const validarNovo = (d: DadosNovo): { ok: true } | { ok: false; erro: 'brinco' | 'sexo' | 'mae' } => {

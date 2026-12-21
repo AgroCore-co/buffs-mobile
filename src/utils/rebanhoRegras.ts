@@ -112,10 +112,15 @@ export const diaDoRetorno = (isoEscolhido: string, agora: Date): string => {
   return dia < minimo ? minimo : dia;
 };
 
+/** bufalo.motivo_inativo é varchar(100) no banco do servidor. */
+export const MOTIVO_BAIXA_MAX = 100;
+/** Detalhe que cabe inteiro junto do motivo mais longo ("Descarte — "). */
+export const DETALHE_BAIXA_MAX = MOTIVO_BAIXA_MAX - 'Descarte — '.length;
+
 export const motivoBaixa = (
   motivo: 'Morte' | 'Venda' | 'Abate' | 'Descarte',
   detalhe: string,
 ): string => {
   const d = detalhe.trim();
-  return (d ? `${motivo} — ${d}` : motivo).slice(0, 255);
+  return (d ? `${motivo} — ${d}` : motivo).slice(0, MOTIVO_BAIXA_MAX);
 };

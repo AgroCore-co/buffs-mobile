@@ -10,6 +10,7 @@ import {
   diaDoRetorno,
   primeiroDiaRetorno,
   motivoBaixa,
+  DETALHE_BAIXA_MAX,
   RegraDose,
 } from '../rebanhoRegras';
 
@@ -122,6 +123,12 @@ describe('dia do retorno', () => {
 describe('motivoBaixa', () => {
   it('junta e corta', () => {
     expect(motivoBaixa('Morte', 'picada de cobra')).toBe('Morte — picada de cobra');
-    expect(motivoBaixa('Venda', 'x'.repeat(400))).toHaveLength(255);
+    expect(motivoBaixa('Venda', 'x'.repeat(400))).toHaveLength(100);
+  });
+  it('cabe em motivo_inativo varchar(100) e o detalhe máximo cabe inteiro no motivo mais longo', () => {
+    expect(DETALHE_BAIXA_MAX).toBe(89);
+    const m = motivoBaixa('Descarte', 'y'.repeat(DETALHE_BAIXA_MAX));
+    expect(m).toHaveLength(100);
+    expect(m.endsWith('y'.repeat(DETALHE_BAIXA_MAX))).toBe(true);
   });
 });

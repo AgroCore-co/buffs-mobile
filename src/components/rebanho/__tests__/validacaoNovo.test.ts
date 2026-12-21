@@ -1,4 +1,4 @@
-import { dataBaixaValida, pesagemAoNascer, validarNovo } from '../validacaoNovo';
+import { NOME_MAX, dataBaixaValida, nomeParaEnvio, pesagemAoNascer, validarNovo } from '../validacaoNovo';
 
 describe('validarNovo', () => {
   const base = { brinco: 'IZ-105', sexo: 'F' as const, origem: 'nasceu' as const, maeId: 'm1' };
@@ -39,4 +39,16 @@ describe('pesagemAoNascer', () => {
   it('peso inválido', () => expect(pesagemAoNascer('abc', 3)).toEqual({ ok: false, erro: 'peso' }));
   it('peso e escore viram a pesagem', () =>
     expect(pesagemAoNascer('35,5', 4)).toEqual({ ok: true, pesagem: { peso: 35.5, escore: 4 } }));
+});
+
+describe('nomeParaEnvio', () => {
+  it('sem nome vai a tag (o servidor exige nome)', () => {
+    expect(nomeParaEnvio('', 'IZ-105')).toBe('IZ-105');
+    expect(nomeParaEnvio('   ', ' IZ-105 ')).toBe('IZ-105');
+  });
+  it('com nome vai o nome, até 20 caracteres (varchar(20) no servidor)', () => {
+    expect(NOME_MAX).toBe(20);
+    expect(nomeParaEnvio(' Mimosa ', 'IZ-105')).toBe('Mimosa');
+    expect(nomeParaEnvio('x'.repeat(30), 'IZ-105')).toHaveLength(20);
+  });
 });
