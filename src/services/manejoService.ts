@@ -44,6 +44,8 @@ async function emTransacao<T>(fn: () => Promise<T>): Promise<T> {
 // Inserts sem transação própria: zootecService.add / sanitarioService.add gravam as colunas da v14
 // e enfileiram o CREATE. As chaves vão no formato que o push espera (shapePesagemCreate / shapeSanitarioCreate).
 async function inserirPesagem(p: NovaPesagem): Promise<string> {
+  // O servidor (CreateDadoZootecnicoDto) exige peso e condição corporal; um CREATE recusado trava a fila.
+  if (p.peso == null || p.escore == null) throw new Error('Pesagem precisa de peso e escore');
   const r = await zootecService.add(p.bufaloId, {
     idPropriedade: p.propriedadeId,
     peso: p.peso,

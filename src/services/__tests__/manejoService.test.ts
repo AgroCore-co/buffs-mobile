@@ -56,6 +56,17 @@ beforeEach(async () => {
 });
 
 describe('registrarPesagem', () => {
+  it('recusa pesagem sem peso ou sem escore (o servidor exige os dois) e não grava nada', async () => {
+    await expect(registrarPesagem({ ...pesagemBase, peso: null })).rejects.toThrow();
+    await expect(registrarPesagem({ ...pesagemBase, escore: null })).rejects.toThrow();
+    await expect(
+      registrarJunto({ pesagem: { ...pesagemBase, escore: null }, medicacao: medicacaoBase }),
+    ).rejects.toThrow();
+    expect(await queryAll('SELECT id FROM pesagens')).toEqual([]);
+    expect(await queryAll('SELECT id FROM eventos_sanitarios')).toEqual([]);
+    expect(await ops()).toEqual([]);
+  });
+
   it('grava as colunas e enfileira pesagens CREATE com dtRegistro e tipoPesagem', async () => {
     const id = await registrarPesagem({ ...pesagemBase, extras: { corPelagem: 'Preta' } });
 
@@ -72,12 +83,6 @@ describe('registrarPesagem', () => {
       dtRegistro: quando.toISOString(),
       tipoPesagem: 'Mensal',
     });
-  });
-
-  it('aceita só o escore, sem peso', async () => {
-    const id = await registrarPesagem({ ...pesagemBase, peso: null });
-    const row = await queryFirst<any>('SELECT peso, condicaoCorporal FROM pesagens WHERE id = ?', [id]);
-    expect(row).toEqual({ peso: null, condicaoCorporal: 3 });
   });
 });
 

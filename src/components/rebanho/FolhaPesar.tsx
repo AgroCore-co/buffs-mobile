@@ -12,13 +12,14 @@ import type { Aviso, LinhaAnimal } from '../../services/rebanhoService';
 import { AvisosAnimal } from './AvisosAnimal';
 import { diferencaDoUltimo, validarPeso } from './validacaoManejo';
 
-export type AnotarPesagem = 'pesoEscore' | 'peso' | 'escore';
+/** O servidor exige peso e escore em toda pesagem; não há mais "só peso" nem "só escore". */
+export type AnotarPesagem = 'pesoEscore';
 export type ExtrasPesagem = { corPelagem?: string; formatoChifre?: string; porteCorporal?: string };
 
 /** Pesagem digitada que ainda não foi gravada (fluxo "medicar junto"). */
 export type PesagemPendente = {
-  peso: number | null;
-  escore: number | null;
+  peso: number;
+  escore: number;
   tipoPesagem: string;
   extras?: ExtrasPesagem;
 };
@@ -31,7 +32,7 @@ type Props = {
   nota?: string;
   config: { anotar: AnotarPesagem; tipoPesagem: string };
   /** Grava a pesagem sozinha e avisa. Não é chamado quando `aoContinuar` está presente. */
-  onSalvo?: (r: { idPesagem: string; peso: number | null; escore: number | null }) => void;
+  onSalvo?: (r: { idPesagem: string; peso: number; escore: number }) => void;
   /**
    * Fluxo "medicar junto": NÃO grava. Entrega a pesagem digitada ao pai, que mostra a
    * FolhaMedicar com `pesoAgora` = peso digitado e `pesagemPendente` (gravação com registrarJunto).
@@ -42,11 +43,9 @@ type Props = {
 
 const ESCORES = [1, 2, 3, 4, 5];
 
-/** Pesagem de um animal: peso grande, diferença da última, escore 1-5 e extras opcionais. */
+/** Pesagem de um animal: peso grande, diferença da última, escore 1-5 (os dois obrigatórios) e extras opcionais. */
 export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, nota, config, onSalvo, aoContinuar, onFechar }) => {
   const { t } = useTranslation('rebanho');
-  const comPeso = config.anotar !== 'escore';
-  const comEscore = config.anotar !== 'peso';
   const [pesoTxt, setPesoTxt] = useState('');
   const [escore, setEscore] = useState<number | null>(null);
   const [extrasAbertos, setExtrasAbertos] = useState(false);
@@ -57,15 +56,13 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
   const trava = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const peso = useMemo(() => (comPeso ? validarPeso(pesoTxt, animal.ultimoPeso) : null), [comPeso, pesoTxt, animal.ultimoPeso]);
-  const dif = peso?.ok ? diferencaDoUltimo(peso.valor, animal.ultimoPeso) : null;
+  const peso = useMemo(() => validarPeso(pesoTxt, animal.ultimoPeso), [pesoTxt, animal.ultimoPeso]);
+  const dif = peso.ok ? diferencaDoUltimo(peso.valor, animal.ultimoPeso) : null;
 
   const textoBotao = (): string => {
-    const p = peso?.ok ? String(peso.valor).replace('.', ',') : '';
     if (aoContinuar) return t('v2.continuarMedicar');
-    if (comPeso && comEscore && escore != null) return t('v2.salvarPesagem', { peso: p, escore });
-    if (comPeso) return t('v2.salvarSoPeso', { peso: p });
-    return t('v2.salvarSoEscore', { escore: escore ?? '' });
+    if (peso.ok && escore != null) return t('v2.salvarPesagem', { peso: String(peso.valor).replace('.', ','), escore });
+    return t('v2.salvarSemValor');
   };
 
   const mudarPeso = (v: string) => {
@@ -75,18 +72,18 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
   };
 
   const montar = (): PesagemPendente | null => {
-    if (comPeso && peso && !peso.ok) {
+    if (!peso.ok) {
       setErro(t(peso.erro === 'vazio' ? 'v2.erroPeso' : 'v2.erroPesoInvalido'));
       return null;
     }
-    if (config.anotar === 'escore' && escore == null) {
+    if (escore == null) {
       setErro(t('v2.erroEscore'));
       return null;
     }
     const limpo = Object.fromEntries(Object.entries(extras).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, v.trim()]));
     return {
-      peso: peso?.ok ? peso.valor : null,
-      escore: comEscore ? escore : null,
+      peso: peso.valor,
+      escore,
       tipoPesagem: config.tipoPesagem,
       extras: Object.keys(limpo).length ? limpo : undefined,
     };
@@ -96,7 +93,7 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
     if (trava.current) return;
     const p = montar();
     if (!p) return;
-    if (peso?.ok && peso.estranho && !jaConfirmado) {
+    if (peso.ok && peso.estranho && !jaConfirmado) {
       setConfirmando(true);
       return;
     }
@@ -127,35 +124,29 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
       {avisos ? <AvisosAnimal avisos={avisos} /> : null}
       {nota ? <Text style={styles.nota}>{nota}</Text> : null}
 
-      {comPeso && (
-        <>
-          <CampoNumeroGrande valor={pesoTxt} onMudar={mudarPeso} unidade="kg" />
-          {dif != null && (
-            <Text style={styles.dif}>
-              {t('v2.kgDesdeUltima', { sinal: dif >= 0 ? '+' : '−', kg: String(Math.abs(dif)).replace('.', ',') })}
-            </Text>
-          )}
-        </>
+      <CampoNumeroGrande valor={pesoTxt} onMudar={mudarPeso} unidade="kg" />
+      {dif != null && (
+        <Text style={styles.dif}>
+          {t('v2.kgDesdeUltima', { sinal: dif >= 0 ? '+' : '−', kg: String(Math.abs(dif)).replace('.', ',') })}
+        </Text>
       )}
 
-      {comEscore && (
-        <View style={styles.bloco}>
-          <Text style={styles.rotulo}>{t('v2.escore')}</Text>
-          <View style={styles.escores}>
-            {ESCORES.map(n => (
-              <TouchableOpacity
-                key={n}
-                style={[styles.escore, escore === n && styles.escoreOn]}
-                onPress={() => setEscore(escore === n ? null : n)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: escore === n }}
-              >
-                <Text style={styles.escoreTxt}>{n}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+      <View style={styles.bloco}>
+        <Text style={styles.rotulo}>{t('v2.escore')}</Text>
+        <View style={styles.escores}>
+          {ESCORES.map(n => (
+            <TouchableOpacity
+              key={n}
+              style={[styles.escore, escore === n && styles.escoreOn]}
+              onPress={() => { setEscore(escore === n ? null : n); setErro(null); }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: escore === n }}
+            >
+              <Text style={styles.escoreTxt}>{n}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
-      )}
+      </View>
 
       <LinhaOpcional rotulo={t('v2.pelagemChifrePorte')} valor="" onPress={() => setExtrasAbertos(v => !v)} apagado />
       {extrasAbertos && (

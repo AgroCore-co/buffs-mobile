@@ -11,7 +11,7 @@ const animal = (id: string, brinco: string): LinhaAnimal => ({
 
 const estado = (over: Partial<EstadoLida> = {}): EstadoLida => ({
   id: 'l1',
-  config: { tipo: 'pesagem', pesagem: { anotar: 'peso', tipoPesagem: 'Mensal' }, junto: false, selecao: { modo: 'lista' } },
+  config: { tipo: 'pesagem', pesagem: { anotar: 'pesoEscore', tipoPesagem: 'Mensal' }, junto: false, selecao: { modo: 'lista' } },
   ids: ['a', 'b'],
   feitos: {},
   naoReceberam: [],

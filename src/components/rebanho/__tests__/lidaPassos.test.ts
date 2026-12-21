@@ -4,7 +4,7 @@ import type { LinhaAnimal } from '../../../services/rebanhoService';
 const animal: LinhaAnimal = {
   id: 'a', brinco: 'IZ-104', nome: null, sexo: 'F', maturidade: null, ativo: true, ultimoPeso: 180, dtUltimoPeso: null,
 };
-const pendente = { peso: 190, escore: null, tipoPesagem: 'Mensal' };
+const pendente = { peso: 190, escore: 3, tipoPesagem: 'Mensal' };
 
 describe('aoFecharFolha', () => {
   it('medicar com peso do junto ainda não gravado pergunta "Salvar só a pesagem?"', () => {

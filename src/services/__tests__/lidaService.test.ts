@@ -113,7 +113,7 @@ describe('lidaService', () => {
   it('pesagem: totalAplicado 0 e unidade null', async () => {
     const cfg: ConfigLida = {
       tipo: 'pesagem',
-      pesagem: { anotar: 'peso', tipoPesagem: 'mensal' },
+      pesagem: { anotar: 'pesoEscore', tipoPesagem: 'mensal' },
       junto: false,
       selecao: { modo: 'curral' },
     };

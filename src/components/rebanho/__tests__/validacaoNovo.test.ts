@@ -1,4 +1,4 @@
-import { dataBaixaValida, validarNovo } from '../validacaoNovo';
+import { dataBaixaValida, pesagemAoNascer, validarNovo } from '../validacaoNovo';
 
 describe('validarNovo', () => {
   const base = { brinco: 'IZ-105', sexo: 'F' as const, origem: 'nasceu' as const, maeId: 'm1' };
@@ -26,4 +26,17 @@ describe('dataBaixaValida', () => {
     expect(dataBaixaValida(new Date('2026-12-01T08:00:00-03:00'), hoje)).toBe(true);
   });
   it('amanhã não', () => expect(dataBaixaValida(new Date('2026-12-21T00:30:00-03:00'), hoje)).toBe(false));
+});
+
+describe('pesagemAoNascer', () => {
+  it('sem peso não grava pesagem (escore sozinho é ignorado)', () => {
+    expect(pesagemAoNascer('', null)).toEqual({ ok: true, pesagem: null });
+    expect(pesagemAoNascer('  ', 3)).toEqual({ ok: true, pesagem: null });
+  });
+  it('peso exige escore (o servidor recusa pesagem sem os dois)', () => {
+    expect(pesagemAoNascer('35', null)).toEqual({ ok: false, erro: 'escore' });
+  });
+  it('peso inválido', () => expect(pesagemAoNascer('abc', 3)).toEqual({ ok: false, erro: 'peso' }));
+  it('peso e escore viram a pesagem', () =>
+    expect(pesagemAoNascer('35,5', 4)).toEqual({ ok: true, pesagem: { peso: 35.5, escore: 4 } }));
 });

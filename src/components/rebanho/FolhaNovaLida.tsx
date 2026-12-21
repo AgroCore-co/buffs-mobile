@@ -7,7 +7,6 @@ import { FolhaBase, RolarAoAbrir, estilosFolha as s } from '../lactacao/FolhaBas
 import { listarRemedios, type Remedio } from '../../services/rebanhoService';
 import type { ConfigLida, TipoLida } from '../../services/lidaService';
 import type { RegraDose } from '../../utils/rebanhoRegras';
-import type { AnotarPesagem } from './FolhaPesar';
 import { estilosLida as e } from './estilosLida';
 import { textoRegra } from './textosLida';
 
@@ -21,7 +20,6 @@ type Props = {
 };
 
 const TOP = 3;
-const ANOTAR: AnotarPesagem[] = ['pesoEscore', 'peso', 'escore'];
 const TIPOS_PESAGEM = ['Semanal', 'Quinzenal', 'Mensal', 'Semestral'] as const;
 type TipoPesagem = (typeof TIPOS_PESAGEM)[number];
 const UNIDADES = ['mL', 'g', 'UI', 'comprimido'] as const;
@@ -32,7 +30,7 @@ const numero = (txt: string): number | null => {
   return txt.trim() && Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** Montar a lida: Sanitário → remédio (e regra se não houver) + "Pesar junto?"; Pesagem → o que anotar, tipo, "Medicar junto?". */
+/** Montar a lida: Sanitário → remédio (e regra se não houver) + "Pesar junto?"; Pesagem → tipo, "Medicar junto?". Toda pesagem anota peso e escore. */
 export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinuar, onFechar }) => {
   const { t } = useTranslation('rebanho');
   const [remedios, setRemedios] = useState<Remedio[]>([]);
@@ -42,7 +40,6 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
   const [qtdTxt, setQtdTxt] = useState('');
   const [kgTxt, setKgTxt] = useState('');
   const [unidade, setUnidade] = useState<Unidade>('mL');
-  const [anotar, setAnotar] = useState<AnotarPesagem>('pesoEscore');
   const [tipoPesagem, setTipoPesagem] = useState<TipoPesagem>('Mensal');
   const [junto, setJunto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -69,8 +66,8 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
       if (!regra) return setErro(t('v2.lida.erroRegra'));
       sanitario = { idMedicao: remedio.id, remedio: remedio.nome, regra };
     }
-    // Sanitário com "pesar junto": só o peso, que é o que a dose usa.
-    const pesagem = tipo === 'pesagem' ? { anotar, tipoPesagem } : junto ? { anotar: 'peso' as const, tipoPesagem } : undefined;
+    // O servidor exige peso e escore em toda pesagem, inclusive no "pesar junto" do sanitário.
+    const pesagem = tipo === 'pesagem' || junto ? { anotar: 'pesoEscore' as const, tipoPesagem } : undefined;
     onContinuar({ tipo, junto, pesagem, sanitario });
   };
 
@@ -165,13 +162,7 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
         </>
       ) : (
         <>
-          <Text style={e.pergunta}>{t('v2.lida.oQueAnotar')}</Text>
-          {ANOTAR.map(a => (
-            <TouchableOpacity key={a} style={[e.opcao, anotar === a && e.opcaoOn]} onPress={() => setAnotar(a)}
-              accessibilityRole="button" accessibilityState={{ selected: anotar === a }}>
-              <Text style={e.opcaoTxt}>{t(`v2.lida.anotar.${a}`)}</Text>
-            </TouchableOpacity>
-          ))}
+          <Text style={e.pergunta}>{t('v2.lida.pesar')} · {t('v2.lida.anotar.pesoEscore')}</Text>
           <Text style={e.rotulo}>{t('v2.tipoPesagem')}</Text>
           {botoes(TIPOS_PESAGEM, tipoPesagem, setTipoPesagem, v => t(`v2.tiposPesagem.${v}`))}
           {simNao(t('v2.lida.medicarJunto'))}

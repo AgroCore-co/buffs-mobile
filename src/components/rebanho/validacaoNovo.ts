@@ -1,4 +1,5 @@
 import { diaLocal } from '../../utils/lactacaoRegras';
+import { validarPeso } from './validacaoManejo';
 
 export type DadosNovo = {
   brinco: string;
@@ -15,6 +16,21 @@ export const validarNovo = (d: DadosNovo): { ok: true } | { ok: false; erro: 'br
   if (!d.sexo) return { ok: false, erro: 'sexo' };
   if (d.origem === 'nasceu' && !d.maeId) return { ok: false, erro: 'mae' };
   return { ok: true };
+};
+
+/**
+ * Peso ao nascer: opcional, mas quando digitado exige o escore — o servidor recusa pesagem sem
+ * peso e condição corporal. Escore sem peso não grava nada.
+ */
+export const pesagemAoNascer = (
+  pesoTxt: string,
+  escore: number | null,
+): { ok: true; pesagem: { peso: number; escore: number } | null } | { ok: false; erro: 'peso' | 'escore' } => {
+  if (!pesoTxt.trim()) return { ok: true, pesagem: null };
+  const peso = validarPeso(pesoTxt, null);
+  if (!peso.ok) return { ok: false, erro: 'peso' };
+  if (escore == null) return { ok: false, erro: 'escore' };
+  return { ok: true, pesagem: { peso: peso.valor, escore } };
 };
 
 /** Baixa nunca no futuro (a API recusa). Compara o dia local. */

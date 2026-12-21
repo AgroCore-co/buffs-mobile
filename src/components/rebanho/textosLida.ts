@@ -46,7 +46,8 @@ export const detalheLida = (t: TFunction, config: ConfigLida): string => {
   const partes: string[] = [];
   if (config.pesagem && config.tipo === 'pesagem') {
     partes.push(`${t('v2.tipoPesagem')}: ${t(`v2.tiposPesagem.${config.pesagem.tipoPesagem}`, { defaultValue: config.pesagem.tipoPesagem })}`);
-    partes.push(t(`v2.lida.anotar.${config.pesagem.anotar}`));
+    // Lidas antigas podem guardar "peso"/"escore", mas toda pesagem agora pede os dois.
+    partes.push(t('v2.lida.anotar.pesoEscore'));
   }
   if (config.sanitario) partes.push(`${config.sanitario.remedio} · ${textoRegra(t, config.sanitario.regra)}`);
   if (config.junto && config.tipo === 'sanitario') partes.push(t('v2.lida.comPesagem'));

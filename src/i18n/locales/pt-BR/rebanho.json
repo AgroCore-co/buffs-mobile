@@ -221,7 +221,8 @@
         "mae": "Escolha a mãe.",
         "pai": "Nenhum macho com esta tag na fazenda.",
         "maeNaoAchada": "Nenhuma fêmea com esta tag na fazenda.",
-        "peso": "Peso ao nascer inválido."
+        "peso": "Peso ao nascer inválido.",
+        "escore": "Escolha o escore do peso ao nascer."
       }
     },
     "avisos": {
@@ -275,8 +276,7 @@
     "pesoKg": "Peso",
     "dose": "Dose",
     "semRemedios": "Nenhum remédio cadastrado",
-    "salvarSoPeso": "Salvar {{peso}} kg",
-    "salvarSoEscore": "Salvar escore {{escore}}",
+    "salvarSemValor": "Salvar",
     "continuarMedicar": "Continuar: medicar",
     "dtRetorno": "Voltar em",
     "erroPeso": "Digite o peso",
@@ -308,11 +308,8 @@
     "lida": {
       "medicar": "Medicar",
       "pesar": "Pesar",
-      "oQueAnotar": "O que vai anotar em cada animal?",
       "anotar": {
-        "pesoEscore": "Peso e escore",
-        "peso": "Só peso",
-        "escore": "Só escore"
+        "pesoEscore": "Peso e escore"
       },
       "medicarJunto": "Medicar junto?",
       "pesarJunto": "Pesar junto?",

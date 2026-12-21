@@ -333,7 +333,7 @@ export const LidaScreen = () => {
   };
 
   const pct = total > 0 ? Math.round(((total - faltamN) / total) * 100) : 0;
-  const configPesar = config.pesagem ?? { anotar: 'peso' as const, tipoPesagem: 'Mensal' };
+  const configPesar = config.pesagem ?? { anotar: 'pesoEscore' as const, tipoPesagem: 'Mensal' };
 
   return (
     <View style={styles.tela}>

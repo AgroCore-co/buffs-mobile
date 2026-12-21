@@ -11,14 +11,14 @@ import { useNfcScan } from '../../hooks/useNfcScan';
 import { createBufalo, getBufaloByBrincoAndSexo, getRacas } from '../../services/bufaloService';
 import { registrarPesagem } from '../../services/manejoService';
 import { buscarPorTag, racasMaisUsadas, sugestoesDaMae, type LinhaAnimal } from '../../services/rebanhoService';
-import { BRINCO_MAX, validarNovo } from './validacaoNovo';
-import { validarPeso } from './validacaoManejo';
+import { BRINCO_MAX, pesagemAoNascer, validarNovo } from './validacaoNovo';
 import { estilosLida as e } from './estilosLida';
 
 type Origem = 'nasceu' | 'comprado';
 type Raca = { idRaca: string; nome: string };
 type Ref = { id: string; brinco: string };
 const MATURIDADES = ['B', 'N', 'V', 'T'] as const;
+const ESCORES = [1, 2, 3, 4, 5];
 
 type Props = {
   propriedadeId: string;
@@ -50,6 +50,7 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
   const [extrasAbertos, setExtrasAbertos] = useState(false);
   const [nome, setNome] = useState('');
   const [pesoNascer, setPesoNascer] = useState('');
+  const [escoreNascer, setEscoreNascer] = useState<number | null>(null);
   const [microchip, setMicrochip] = useState('');
   const [brincoPai, setBrincoPai] = useState('');
   const [brincoMae, setBrincoMae] = useState('');
@@ -118,9 +119,9 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
       setErro(mensagemErro(v.erro));
       return;
     }
-    const peso = origem === 'nasceu' && pesoNascer.trim() ? validarPeso(pesoNascer, null) : null;
-    if (peso && !peso.ok) {
-      setErro(t('v2.novo.erros.peso'));
+    const nascer = origem === 'nasceu' ? pesagemAoNascer(pesoNascer, escoreNascer) : { ok: true as const, pesagem: null };
+    if (!nascer.ok) {
+      setErro(t(`v2.novo.erros.${nascer.erro}`));
       return;
     }
     trava.current = true;
@@ -157,13 +158,13 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
       };
       const limpo = Object.fromEntries(Object.entries(payload).filter(([, x]) => x !== null && x !== undefined && x !== ''));
       const criado = await createBufalo(limpo);
-      if (peso?.ok) {
+      if (nascer.pesagem) {
         try {
           await registrarPesagem({
             propriedadeId,
             bufaloId: criado.id,
-            peso: peso.valor,
-            escore: null,
+            peso: nascer.pesagem.peso,
+            escore: nascer.pesagem.escore,
             tipoPesagem: 'Mensal',
             quando: nascimento ? dayjs(nascimento).toDate() : new Date(),
           });
@@ -202,10 +203,10 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
     );
   }
 
-  const botao = (txt: string, on: boolean, onPress: () => void, key?: string) => (
+  const botao = (txt: string, on: boolean, onPress: () => void, key?: string, estreito?: boolean) => (
     <TouchableOpacity
       key={key ?? txt}
-      style={[e.escolha, on && e.escolhaOn]}
+      style={[e.escolha, estreito && styles.estreito, on && e.escolhaOn]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
@@ -317,15 +318,27 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
           <RolarAoAbrir />
           <BottomSheetTextInput style={e.input} value={nome} onChangeText={setNome} placeholder={t('v2.novo.nome')} placeholderTextColor={colors.text.placeholder} />
           {origem === 'nasceu' ? (
-            <BottomSheetTextInput
-              style={e.input}
-              value={pesoNascer}
-              onChangeText={setPesoNascer}
-              placeholder={t('v2.novo.pesoNascer')}
-              placeholderTextColor={colors.text.placeholder}
-              keyboardType="decimal-pad"
-              maxLength={7}
-            />
+            <>
+              <BottomSheetTextInput
+                style={e.input}
+                value={pesoNascer}
+                onChangeText={v => { setPesoNascer(v); setErro(null); }}
+                placeholder={t('v2.novo.pesoNascer')}
+                placeholderTextColor={colors.text.placeholder}
+                keyboardType="decimal-pad"
+                maxLength={7}
+              />
+              {pesoNascer.trim() ? (
+                <>
+                  <Text style={e.opcaoSub}>{t('v2.escore')}</Text>
+                  <View style={e.linhaBotoes}>
+                    {ESCORES.map(n =>
+                      botao(String(n), escoreNascer === n, () => { setEscoreNascer(escoreNascer === n ? null : n); setErro(null); }, `escore-${n}`, true),
+                    )}
+                  </View>
+                </>
+              ) : null}
+            </>
           ) : (
             <>
               <View style={styles.chip}>
@@ -373,6 +386,8 @@ const styles = StyleSheet.create({
   },
   vazio: { fontSize: 14, color: colors.text.muted, marginTop: 6 },
   mt: { marginTop: 8 },
+  // cinco escores cabem numa linha
+  estreito: { minWidth: 48 },
   extras: { gap: 8, marginBottom: 6 },
   chip: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   ler: {

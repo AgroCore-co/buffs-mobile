@@ -17,7 +17,7 @@ export type SelecaoLida =
 
 export type ConfigLida = {
   tipo: TipoLida;
-  pesagem?: { anotar: 'pesoEscore' | 'peso' | 'escore'; tipoPesagem: string };
+  pesagem?: { anotar: 'pesoEscore'; tipoPesagem: string };
   sanitario?: { idMedicao: string; remedio: string; regra: RegraDose };
   junto: boolean;
   selecao: SelecaoLida;

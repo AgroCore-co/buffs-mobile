@@ -221,7 +221,8 @@
         "mae": "Pick the mother.",
         "pai": "No male with this tag on the farm.",
         "maeNaoAchada": "No female with this tag on the farm.",
-        "peso": "Invalid birth weight."
+        "peso": "Invalid birth weight.",
+        "escore": "Pick the score for the birth weight."
       }
     },
     "avisos": {
@@ -275,8 +276,7 @@
     "pesoKg": "Weight",
     "dose": "Dose",
     "semRemedios": "No medicine registered",
-    "salvarSoPeso": "Save {{peso}} kg",
-    "salvarSoEscore": "Save score {{escore}}",
+    "salvarSemValor": "Save",
     "continuarMedicar": "Next: medicate",
     "dtRetorno": "Come back on",
     "erroPeso": "Enter the weight",
@@ -308,11 +308,8 @@
     "lida": {
       "medicar": "Treat",
       "pesar": "Weigh",
-      "oQueAnotar": "What will you record for each animal?",
       "anotar": {
-        "pesoEscore": "Weight and score",
-        "peso": "Weight only",
-        "escore": "Score only"
+        "pesoEscore": "Weight and score"
       },
       "medicarJunto": "Treat as well?",
       "pesarJunto": "Weigh as well?",
