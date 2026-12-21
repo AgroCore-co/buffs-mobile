@@ -15,7 +15,7 @@ import { Platform, StatusBar, useColorScheme, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 // Layout
@@ -59,6 +59,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // TabBar principal
 function MainTab() {
   const { t } = useTranslation('nav');
+  // A barra de abas fica acima da área de gestos / botões do Android.
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{ 
@@ -76,12 +78,12 @@ function MainTab() {
 
         // --- BARRA DE ABAS (TAB BAR) ---
         tabBarStyle: {
-          height: Platform.OS === "ios" ? 85 : 70,
-          paddingBottom: Platform.OS === "ios" ? 10 : 5,
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom + 6,
           paddingTop: 5,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           marginBottom: Platform.OS === "ios" ?  2 : 0,
         },
         tabBarIconStyle: {

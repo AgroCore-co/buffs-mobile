@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { colors } from '../../styles/colors';
 import { LIMITE_OCORRENCIA } from '../../utils/lactacaoRegras';
 import { LinhaOpcional } from './LinhaOpcional';
+import { RolarAoAbrir } from './FolhaBase';
 
 type Props = { valor: string; onMudar: (v: string) => void; rotulo: string; placeholder: string };
 
@@ -24,6 +25,7 @@ export const CampoObservacao: React.FC<Props> = ({ valor, onMudar, rotulo, place
   }
   return (
     <View style={styles.box}>
+      <RolarAoAbrir />
       <Text style={styles.rotulo}>{rotulo}</Text>
       <BottomSheetTextInput
         style={styles.input}
@@ -41,7 +43,8 @@ export const CampoObservacao: React.FC<Props> = ({ valor, onMudar, rotulo, place
 
 const styles = StyleSheet.create({
   box: { borderTopWidth: 1, borderTopColor: colors.border.default, paddingVertical: 8 },
-  rotulo: { fontSize: 15, color: colors.text.muted, marginBottom: 4 },
+  // Mesma margem do rótulo da LinhaOpcional ("Dia"), para não pular ao abrir.
+  rotulo: { fontSize: 15, color: colors.text.muted, marginBottom: 4, paddingHorizontal: 2 },
   input: {
     minHeight: 48,
     backgroundColor: colors.bg.input,

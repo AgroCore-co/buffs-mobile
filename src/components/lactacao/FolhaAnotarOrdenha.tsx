@@ -14,7 +14,7 @@ import {
 import { DatePickerModal } from '../DatePickerModal';
 import { CampoNumeroGrande } from './CampoNumeroGrande';
 import { EtiquetaBrinco } from './EtiquetaBrinco';
-import { FolhaBase, estilosFolha as s } from './FolhaBase';
+import { FolhaBase, RolarAoAbrir, estilosFolha as s } from './FolhaBase';
 import { LinhaOpcional } from './LinhaOpcional';
 import { validarOrdenha } from './validacao';
 
@@ -141,6 +141,7 @@ export const FolhaAnotarOrdenha: React.FC<Props> = ({
       <LinhaOpcional rotulo={t('v2.folha.dia')} valor={rotuloDia} onPress={() => setCalendario(true)} />
       {escrevendo ? (
         <View style={styles.ocorrenciaBox}>
+          <RolarAoAbrir />
           <Text style={styles.rotuloOc}>{t('v2.folha.diferente')}</Text>
           <BottomSheetTextInput
             style={styles.ocorrenciaInput}
@@ -166,6 +167,7 @@ export const FolhaAnotarOrdenha: React.FC<Props> = ({
 
       {estranho && litrosDigitado != null ? (
         <View style={styles.aviso}>
+          <RolarAoAbrir />
           <Text style={styles.avisoTxt}>
             {t('v2.folha.estranho.pergunta', {
               litros: formatarLitros(litrosDigitado),
@@ -240,7 +242,7 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.white, elevation: 2 },
   segTxt: { fontSize: 15, fontWeight: '700' },
   ocorrenciaBox: { borderTopWidth: 1, borderTopColor: colors.border.default, paddingVertical: 8 },
-  rotuloOc: { fontSize: 15, color: colors.text.muted, marginBottom: 4 },
+  rotuloOc: { fontSize: 15, color: colors.text.muted, marginBottom: 4, paddingHorizontal: 2 },
   ocorrenciaInput: {
     minHeight: 48,
     backgroundColor: colors.bg.input,

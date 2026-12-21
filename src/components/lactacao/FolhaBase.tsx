@@ -1,22 +1,96 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import { Keyboard, StyleSheet } from 'react-native';
-import BottomSheet, { BottomSheetBackdrop, BottomSheetView, type BottomSheetBackdropProps } from '@gorhom/bottom-sheet';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, StyleSheet, TextInput } from 'react-native';
+import {
+  BottomSheetBackdrop,
+  BottomSheetModal,
+  BottomSheetScrollView,
+  type BottomSheetBackdropProps,
+} from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../styles/colors';
 
+const ALTURA_MINIMA_TECLADO = 120;
 type Props = { onFechar: () => void; children: React.ReactNode };
 
-/** Moldura comum das folhas da búfala: altura pelo conteúdo, fecha ao arrastar ou tocar fora. */
-export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
-  const ref = useRef<BottomSheet>(null);
-  const insets = useSafeAreaInsets();
-  // Fechar o teclado pela seta do Android não tira o foco do campo: a folha voltaria
-  // a ficar esticada até o topo. Volta para a altura do conteúdo.
+type FolhaCtx = { rolarAteOFim: () => void };
+const FolhaContexto = createContext<FolhaCtx>({ rolarAteOFim: () => undefined });
+/** Para quem está dentro da folha: rola até o botão Salvar (ex.: ao abrir a observação). */
+export const useFolha = () => useContext(FolhaContexto);
+/** Colocado num trecho que acabou de abrir (ex.: a observação), rola até o botão Salvar. */
+export const RolarAoAbrir: React.FC = () => {
+  const { rolarAteOFim } = useFolha();
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidHide', () => ref.current?.snapToIndex(0));
-    return () => sub.remove();
+    rolarAteOFim();
+  }, [rolarAteOFim]);
+  return null;
+};
+
+/**
+ * Moldura comum das folhas da búfala: altura pelo conteúdo, fecha ao arrastar ou tocar fora.
+ * É um BottomSheetModal: fica por cima da tela toda, inclusive da barra de abas.
+ */
+export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
+  const ref = useRef<BottomSheetModal>(null);
+  const rolagem = useRef<any>(null);
+  const insets = useSafeAreaInsets();
+  const fechar = useRef(onFechar);
+  fechar.current = onFechar;
+  const [teclado, setTeclado] = useState(false);
+
+  useEffect(() => {
+    ref.current?.present();
   }, []);
-  const aoMudar = useCallback((i: number) => { if (i === -1) onFechar(); }, [onFechar]);
+
+  // Pedido de rolar até o fim: atende quando o conteúdo mudar de tamanho (o trecho novo já
+  // medido) ou, se nada mudar, depois de um instante.
+  const rolarPendente = useRef(false);
+  const rolar = useCallback(() => {
+    rolarPendente.current = false;
+    rolagem.current?.scrollToEnd({ animated: true });
+  }, []);
+  const contexto = useMemo<FolhaCtx>(
+    () => ({
+      rolarAteOFim: () => {
+        rolarPendente.current = true;
+        setTimeout(() => { if (rolarPendente.current) rolar(); }, 400);
+      },
+    }),
+    [rolar],
+  );
+  const aoMudarConteudo = useCallback(() => { if (rolarPendente.current) setTimeout(rolar, 50); }, [rolar]);
+
+  useEffect(() => {
+    // Fechar o teclado pela seta do Android não tira o foco do campo: garante a volta
+    // da folha para a altura do conteúdo.
+    const esconde = Keyboard.addListener('keyboardDidHide', () => {
+      setTeclado(false);
+      ref.current?.snapToIndex(0);
+    });
+    const mostra = Keyboard.addListener('keyboardDidShow', (e) => {
+      setTeclado(true);
+      if (e.endCoordinates.height < ALTURA_MINIMA_TECLADO) {
+        // Na primeira vez que o teclado abre, o Android avisa a altura no meio da animação
+        // (ex.: 32 em vez de 287) e a folha não sobe. Reabrir o teclado traz a altura certa.
+        const campo = TextInput.State.currentlyFocusedInput();
+        campo?.blur();
+        setTimeout(() => campo?.focus(), 120);
+        return;
+      }
+      // Se o conteúdo não couber acima do teclado, rola até o botão Salvar.
+      contexto.rolarAteOFim();
+    });
+    return () => {
+      esconde.remove();
+      mostra.remove();
+    };
+  }, [contexto]);
+
+  // Trocar de folha (ex.: anotar -> secar) desmonta esta folha, mas a biblioteca ainda a
+  // fecha com animação e só depois avisa onDismiss. Esse aviso atrasado não pode fechar
+  // a folha nova: só avisa quem está montado.
+  const montada = useRef(true);
+  useEffect(() => () => { montada.current = false; }, []);
+  const aoSumir = useCallback(() => { if (montada.current) fechar.current(); }, []);
   const fundo = useCallback(
     (p: BottomSheetBackdropProps) => (
       <BottomSheetBackdrop {...p} disappearsOnIndex={-1} appearsOnIndex={0} pressBehavior="close" />
@@ -24,15 +98,16 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
     [],
   );
   return (
-    <BottomSheet
+    <BottomSheetModal
       ref={ref}
-      index={0}
       enableDynamicSizing
       enablePanDownToClose
-      onChange={aoMudar}
-      // Com o teclado aberto a folha ocupa a altura toda: o botão Salvar fica à vista.
-      // O manifesto usa adjustPan, então o modo da folha precisa ser o mesmo.
-      keyboardBehavior="fillParent"
+      onDismiss={aoSumir}
+      // Teclado aberto: a folha sobe só o quanto o teclado ocupa, mantém a altura do conteúdo
+      // e fica logo acima dele; se não couber, o conteúdo rola. No Android 15+ a janela não
+      // encolhe com o teclado (borda a borda), então quem move a folha é a biblioteca
+      // (modo adjustPan dela, o mesmo do manifesto).
+      keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustPan"
       topInset={insets.top}
@@ -40,8 +115,16 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
       handleIndicatorStyle={styles.grab}
       backdropComponent={fundo}
     >
-      <BottomSheetView style={styles.conteudo}>{children}</BottomSheetView>
-    </BottomSheet>
+      <BottomSheetScrollView
+        ref={rolagem}
+        onContentSizeChange={aoMudarConteudo}
+        // Com o teclado aberto não precisa da folga da barra de gestos.
+        contentContainerStyle={[styles.conteudo, { paddingBottom: 18 + (teclado ? 0 : insets.bottom) }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <FolhaContexto.Provider value={contexto}>{children}</FolhaContexto.Provider>
+      </BottomSheetScrollView>
+    </BottomSheetModal>
   );
 };
 
@@ -72,5 +155,5 @@ export const estilosFolha = StyleSheet.create({
 const styles = StyleSheet.create({
   fundo: { backgroundColor: colors.white, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   grab: { width: 34, height: 4, backgroundColor: colors.border.light },
-  conteudo: { paddingHorizontal: 14, paddingBottom: 18 },
+  conteudo: { paddingHorizontal: 14 },
 });

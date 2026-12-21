@@ -284,7 +284,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
-    marginBottom: 40,
+    // Espaço para o botão + (fica por cima do fim da lista) não cobrir "Próxima".
+    marginBottom: 110,
     gap: 8,
   },
 

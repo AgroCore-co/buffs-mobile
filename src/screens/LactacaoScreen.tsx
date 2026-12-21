@@ -4,6 +4,7 @@ import {
   Alert,
   BackHandler,
   FlatList,
+  Keyboard,
   RefreshControl,
   StyleSheet,
   Text,
@@ -63,6 +64,35 @@ type Tanque = { id: string; quantidade: number; dtRegistro: string };
 type Coleta = { id: string; nomeIndustria: string; quantidade: number };
 
 const ESPERA_BUSCA_MS = 300;
+// Depois que o teclado fecha, a barra de abas volta com animação; a barra "Desfazer"
+// só aparece quando ela já está no lugar, para não ficar coberta.
+const ESPERA_ABAS_MS = 300;
+const LIMITE_TECLADO_MS = 1500;
+
+/** Roda `fn` quando o teclado estiver fechado e a barra de abas de volta. Devolve o cancelamento. */
+function depoisDoTeclado(fn: () => void): () => void {
+  if (!Keyboard.isVisible()) {
+    fn();
+    return () => undefined;
+  }
+  let feito = false;
+  let espera: ReturnType<typeof setTimeout> | undefined;
+  const rodar = () => {
+    if (feito) return;
+    feito = true;
+    sub.remove();
+    clearTimeout(limite);
+    espera = setTimeout(fn, ESPERA_ABAS_MS);
+  };
+  const sub = Keyboard.addListener('keyboardDidHide', rodar);
+  const limite = setTimeout(rodar, LIMITE_TECLADO_MS);
+  return () => {
+    feito = true;
+    sub.remove();
+    clearTimeout(limite);
+    clearTimeout(espera);
+  };
+}
 
 export const LactacaoScreen = () => {
   const { t } = useTranslation('lactacao');
@@ -95,6 +125,9 @@ export const LactacaoScreen = () => {
   // nunca rodam ao mesmo tempo: abrir uma folha tira a barra, e nada abre enquanto desfaz.
   const desfazendo = useRef(false);
   const listaRef = useRef<FlatList<LinhaOrdenha>>(null);
+  // Cancela a barra "Desfazer" que ainda espera o teclado fechar.
+  const cancelarBarra = useRef<() => void>(() => undefined);
+  useEffect(() => () => cancelarBarra.current(), []);
 
   // Espera 300 ms depois da digitação.
   useEffect(() => {
@@ -167,6 +200,7 @@ export const LactacaoScreen = () => {
 
   const abrir = (f: Folha) => {
     if (desfazendo.current) return;
+    cancelarBarra.current();
     setBarra(null);
     setErroSecar(null);
     setFolha(f);
@@ -192,10 +226,9 @@ export const LactacaoScreen = () => {
 
   const aoSalvarOrdenha = (linha: LinhaOrdenha) => (id: string, litros: number) => {
     setFolha(null);
-    setBarra({
-      id,
-      texto: t('v2.salvos', { nome: linha.nome?.trim() || linha.brinco, litros: formatarLitros(litros) }),
-    });
+    const texto = t('v2.salvos', { nome: linha.nome?.trim() || linha.brinco, litros: formatarLitros(litros) });
+    cancelarBarra.current();
+    cancelarBarra.current = depoisDoTeclado(() => setBarra({ id, texto }));
     recarregarTudo();
   };
 
@@ -206,7 +239,8 @@ export const LactacaoScreen = () => {
     setBarra(null);
     try {
       await apagarOrdenha(id);
-    } catch {
+    } catch (e) {
+      console.warn('[Lactacao] desfazer', e);
       Alert.alert('', t('v2.desfazerErro'));
     } finally {
       desfazendo.current = false;
@@ -230,7 +264,8 @@ export const LactacaoScreen = () => {
       await encerrarLactacao(linha.idCiclo);
       setFolha(null);
       recarregarTudo();
-    } catch {
+    } catch (e) {
+      console.warn('[Lactacao] secar', e);
       setErroSecar(t('v2.secar.erro'));
     }
   };

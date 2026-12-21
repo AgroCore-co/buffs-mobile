@@ -56,10 +56,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.text.accent,
     textAlign: 'center',
-    minWidth: 90,
     paddingVertical: 4,
-    paddingHorizontal: 4,
+    paddingHorizontal: 0,
   },
-  unidade: { fontSize: 20, fontWeight: '700', color: colors.text.muted },
+  // Mesmo espaço entre o número e o "L" com o campo vazio ou preenchido.
+  unidade: { fontSize: 20, fontWeight: '700', color: colors.text.muted, marginLeft: 8 },
   dica: { textAlign: 'center', fontSize: 13, color: colors.text.muted, marginTop: 4, marginBottom: 8 },
 });
