@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View, FlatList, RefreshControl, ActivityIndicator, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { View, FlatList, RefreshControl, ScrollView, StyleSheet, Text, ToastAndroid, TouchableOpacity } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { colors } from "../styles/colors";
 import { Tabs } from "../components/Tabs";
@@ -22,6 +23,12 @@ import BuffaloLoader from "../components/BufaloLoader";
 import ArrowLeftIcon from "../icons/arrowLeft";
 import { piqueteService } from "../services/piqueteService";
 import { useTranslation } from "react-i18next";
+import { TopoFicha } from "../components/rebanho/TopoFicha";
+import { FolhaPesar } from "../components/rebanho/FolhaPesar";
+import { FolhaMedicar } from "../components/rebanho/FolhaMedicar";
+import { BarraDesfazer } from "../components/lactacao/BarraDesfazer";
+import { getAvisos, getFicha, listarRemedios, type Aviso, type Ficha, type Remedio } from "../services/rebanhoService";
+import { desfazerBaixa, desfazerRegistro } from "../services/manejoService";
 
 type RootStackParamList = {
   AnimalDetail: { id: string };
@@ -63,6 +70,63 @@ export const AnimalDetailScreen = () => {
   const [notFound, setNotFound] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const { propriedadeSelecionada } = usePropriedade();
+  const insets = useSafeAreaInsets();
+  const { t: tr } = useTranslation("rebanho");
+
+  const [ficha, setFicha] = useState<Ficha | null>(null);
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const [remedios, setRemedios] = useState<Remedio[]>([]);
+  const [folha, setFolha] = useState<"pesar" | "medicar" | null>(null);
+  const [historicoAberto, setHistoricoAberto] = useState(false);
+  const [barra, setBarra] = useState<{ chave: string; texto: string; entidade: "pesagens" | "eventos_sanitarios"; idRegistro: string } | null>(null);
+
+  const carregarFicha = async () => {
+    try {
+      const agora = new Date();
+      const f = await getFicha(id, agora);
+      setFicha(f);
+      setAvisos(await getAvisos(id, agora));
+      if (propriedadeSelecionada) setRemedios(await listarRemedios(propriedadeSelecionada));
+    } catch (err) {
+      console.error("Erro ao carregar a ficha:", err);
+    }
+  };
+
+  // Depois de salvar numa folha: atualiza a ficha e as listas do histórico, e oferece desfazer.
+  const aoSalvar = (entidade: "pesagens" | "eventos_sanitarios", idRegistro: string, texto: string) => {
+    setFolha(null);
+    setBarra({ chave: `${entidade}-${idRegistro}`, texto, entidade, idRegistro });
+    carregarFicha();
+    fetchData();
+  };
+
+  const desfazerUltimo = async () => {
+    if (!barra) return;
+    const b = barra;
+    setBarra(null);
+    try {
+      await desfazerRegistro(b.entidade, b.idRegistro);
+    } catch (err) {
+      console.error("Erro ao desfazer:", err);
+    }
+    carregarFicha();
+    fetchData();
+  };
+
+  const reativar = async () => {
+    try {
+      await desfazerBaixa(id);
+      ToastAndroid.show(tr("v2.ficha.reativado"), ToastAndroid.SHORT);
+    } catch {
+      ToastAndroid.show(tr("v2.ficha.erroReativar"), ToastAndroid.SHORT);
+    }
+    carregarFicha();
+    fetchData();
+  };
+
+  const darBaixa = () => {
+    // TODO(tarefa 12): abrir a FolhaBaixa quando ela existir.
+  };
   
   const PAGE_SIZE = 10;
   const [pageZootec, setPageZootec] = useState(1);
@@ -144,7 +208,8 @@ export const AnimalDetailScreen = () => {
 
   useEffect(() => {
     fetchData();
-  }, [id]);
+    carregarFicha();
+  }, [id, propriedadeSelecionada]);
 
 
 
@@ -312,6 +377,7 @@ export const AnimalDetailScreen = () => {
 
   return (
     <View style={styles.container}>
+      <View style={{ height: insets.top, backgroundColor: colors.brand.statusBar }} />
       <View style={styles.header}>
         <View style={{ alignItems: 'center', flexDirection: 'row', alignContent: 'center', marginTop: 10, gap: 40 }}>
           <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
@@ -321,7 +387,35 @@ export const AnimalDetailScreen = () => {
         </View>
       </View>
 
-      <MainLayout>     
+      <MainLayout>
+        {ficha && (
+          <ScrollView
+            style={historicoAberto ? styles.topoFixo : styles.topoRolavel}
+            contentContainerStyle={styles.topoConteudo}
+            refreshControl={!historicoAberto ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+          >
+            <TopoFicha
+              ficha={ficha}
+              agora={new Date()}
+              compacto={historicoAberto}
+              onPesar={() => setFolha("pesar")}
+              onMedicar={() => setFolha("medicar")}
+              onBaixa={darBaixa}
+              onReativar={reativar}
+            />
+            <TouchableOpacity
+              style={styles.historicoLinha}
+              onPress={() => setHistoricoAberto((a) => !a)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.historicoTxt}>
+                {tr("v2.historicoCompleto")} {historicoAberto ? "⌄" : "›"}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        )}
+
+        {(historicoAberto || !ficha) && (<>
         <Tabs 
           tabs={tabOptions} 
           activeTab={tab}   
@@ -385,6 +479,7 @@ export const AnimalDetailScreen = () => {
             )}
             
         </View>
+        </>)}
         
         {/* Renderização do BottomSheet com a correção de boas práticas */}
         {!!selectedZootec && (
@@ -421,7 +516,7 @@ export const AnimalDetailScreen = () => {
             />
         )}
 
-      {showAddButton && !isAnyBottomSheetOpen && (
+      {showAddButton && historicoAberto && !isAnyBottomSheetOpen && (
           <View style={styles.addButtonContainer}>
               <TouchableOpacity style={styles.floatingButton} onPress={onAddPress}>
                 <Text style={{padding:18}}><Plus width={24} height={24} fill={'black'} /></Text>
@@ -435,6 +530,34 @@ export const AnimalDetailScreen = () => {
                 onClose={() => setIsAddingZootecnico(false)}
                 onAddSave={handleAddZootecnico}
             />
+        )}
+
+        {folha === "pesar" && ficha && propriedadeSelecionada && (
+          <FolhaPesar
+            animal={ficha.animal}
+            propriedadeId={propriedadeSelecionada}
+            avisos={avisos}
+            config={{ anotar: "pesoEscore", tipoPesagem: "Semanal" }}
+            onSalvo={(r) => aoSalvar("pesagens", r.idPesagem, tr("v2.ficha.pesagemSalva"))}
+            onFechar={() => setFolha(null)}
+          />
+        )}
+
+        {folha === "medicar" && ficha && propriedadeSelecionada && (
+          <FolhaMedicar
+            animal={ficha.animal}
+            propriedadeId={propriedadeSelecionada}
+            remedio={null}
+            remedios={remedios}
+            pesoAgora={ficha.animal.ultimoPeso}
+            avisos={avisos}
+            onSalvo={(r) => aoSalvar("eventos_sanitarios", r.idMedicacao, tr("v2.ficha.remedioSalvo"))}
+            onFechar={() => setFolha(null)}
+          />
+        )}
+
+        {barra && (
+          <BarraDesfazer chave={barra.chave} texto={barra.texto} onDesfazer={desfazerUltimo} onSumir={() => setBarra(null)} />
         )}
 
         {isAddingSanitario && propriedadeSelecionada && (
@@ -465,6 +588,11 @@ const styles = StyleSheet.create({
     fontWeight: '300',
     color: colors.text.accent,
   },
+  topoFixo: { flexGrow: 0 },
+  topoRolavel: { flex: 1 },
+  topoConteudo: { padding: 16, paddingBottom: 96 },
+  historicoLinha: { minHeight: 48, justifyContent: "center", marginTop: 12 },
+  historicoTxt: { fontSize: 15, fontWeight: "800", color: colors.text.accent },
   cardContainer: {
     paddingTop: 16,
     marginTop: 10,

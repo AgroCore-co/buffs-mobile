@@ -233,6 +233,19 @@
       "Quinzenal": "Quinzenal",
       "Mensal": "Mensal",
       "Semestral": "Semestral"
+    },
+    "ficha": {
+      "peso": "Peso",
+      "escore": "Escore",
+      "remedio": "Remédio",
+      "retorno": "Retorno",
+      "semDado": "Sem registro",
+      "retornoAtrasado": "Atrasado",
+      "retornoHoje": "Hoje",
+      "pesagemSalva": "Pesagem salva",
+      "remedioSalvo": "Remédio salvo",
+      "reativado": "Reativado",
+      "erroReativar": "Não foi possível reativar"
     }
   }
 }

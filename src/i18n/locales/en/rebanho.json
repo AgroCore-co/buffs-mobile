@@ -233,6 +233,19 @@
       "Quinzenal": "Biweekly",
       "Mensal": "Monthly",
       "Semestral": "Every 6 months"
+    },
+    "ficha": {
+      "peso": "Weight",
+      "escore": "Score",
+      "remedio": "Medicine",
+      "retorno": "Return",
+      "semDado": "No record",
+      "retornoAtrasado": "Overdue",
+      "retornoHoje": "Today",
+      "pesagemSalva": "Weighing saved",
+      "remedioSalvo": "Medicine saved",
+      "reativado": "Reactivated",
+      "erroReativar": "Could not reactivate"
     }
   }
 }
