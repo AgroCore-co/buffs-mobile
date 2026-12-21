@@ -139,3 +139,28 @@ describe('migração v14', () => {
     expect([p.bufaloId, p.peso, p.dtRegistro, p.condicaoCorporal]).toEqual(['b1', 480, '2026-12-15', 2]);
   });
 });
+
+describe('búfalo local mantém as colunas da v14', () => {
+  const { createBufalo, updateBufalo, moverBufaloDeGrupo } = require('../../services/bufaloService');
+  const linha = () => queryFirst<any>(`SELECT nome, dtNascimento, idGrupo FROM bufalos WHERE id='bx'`);
+
+  it('criar offline preenche nome/dtNascimento/idGrupo (snake_case)', async () => {
+    await runMigrations();
+    await createBufalo({ id: 'bx', brinco: '1', sexo: 'F', nome: 'Mimosa', dt_nascimento: '2022-01-05', id_grupo: 'g1', id_propriedade: 'p1' });
+    expect(await linha()).toEqual({ nome: 'Mimosa', dtNascimento: '2022-01-05', idGrupo: 'g1' });
+  });
+
+  it('editar nome e nascimento atualiza as colunas', async () => {
+    await runMigrations();
+    await createBufalo({ id: 'bx', brinco: '1', sexo: 'F', nome: 'Mimosa', dtNascimento: '2022-01-05', idGrupo: 'g1' });
+    await updateBufalo('bx', { nome: 'Estrela', dt_nascimento: '2021-03-02' });
+    expect(await linha()).toEqual({ nome: 'Estrela', dtNascimento: '2021-03-02', idGrupo: 'g1' });
+  });
+
+  it('mover de grupo atualiza idGrupo', async () => {
+    await runMigrations();
+    await createBufalo({ id: 'bx', brinco: '1', sexo: 'F', idGrupo: 'g1' });
+    await moverBufaloDeGrupo('bx', 'g2');
+    expect((await linha()).idGrupo).toBe('g2');
+  });
+});
