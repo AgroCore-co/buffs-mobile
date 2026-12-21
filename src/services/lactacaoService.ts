@@ -297,7 +297,7 @@ export const getMediaBufala = async (
     `SELECT AVG(qtOrdenha) AS media FROM (
        SELECT qtOrdenha FROM ordenhas
        WHERE idCicloLactacao = ? AND deletedAt IS NULL AND qtOrdenha IS NOT NULL
-       ORDER BY dtOrdenha DESC LIMIT 10
+       ORDER BY julianday(dtOrdenha) DESC LIMIT 10
      )`,
     [idCiclo],
   );
@@ -381,7 +381,7 @@ export const getProducaoDiariaAtual = async (propriedadeId: string) => {
     `SELECT quantidade, dtRegistro FROM producao_diaria WHERE propriedadeId = ? ORDER BY createdAt DESC LIMIT 1`,
     [propriedadeId],
   );
-  const dataRef = row?.dtRegistro?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+  const dataRef = diaLocal(row?.dtRegistro || new Date());
   return { quantidade: row?.quantidade ?? 0, dataAtualizacao: formatarDataBR(dataRef) };
 };
 
@@ -405,13 +405,14 @@ export const getProducaoDiariaHistorico = async (
     `SELECT quantidade, dtRegistro
      FROM producao_diaria
      WHERE propriedadeId = ?
-     ORDER BY dtRegistro ASC
+     ORDER BY julianday(dtRegistro) ASC
      LIMIT ?`,
     [propriedadeId, limit],
   );
 
   return rows.map((r) => {
-    const day = r.dtRegistro?.slice(0, 10) ?? "";
+    // Dia local do registro (um tanque às 22h não pode cair no dia seguinte, o dia UTC).
+    const day = r.dtRegistro ? diaLocal(r.dtRegistro) : "";
     const [, mes, dia] = day.split("-");
     return {
       quantidade: r.quantidade ?? 0,

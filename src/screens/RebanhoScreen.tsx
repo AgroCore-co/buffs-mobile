@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 12,
-    // Espaço para o botão + (fica por cima do fim da lista) não cobrir "Próxima".
+    // Folga no fim da lista: a paginação não fica embaixo do botão + flutuante.
     marginBottom: 110,
     gap: 8,
   },

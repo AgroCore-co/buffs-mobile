@@ -3,6 +3,7 @@ import { execute, queryAll, queryFirst } from './db';
 import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
 
 const CURRENT_VERSION = 13;
+const TAMANHO_BLOCO_V13 = 500;
 
 const LEGACY_TABLES = [
   'bufalos', 'ciclos_lactacao', 'grupos', 'racas',
@@ -131,35 +132,53 @@ async function migrarV13(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS idx_pending_record ON pending_operations(recordId)`,
   );
 
-  const ordenhas = await queryAll<{ id: string; _raw: string }>('SELECT id, _raw FROM ordenhas');
-  for (const o of ordenhas) {
-    const raw = parseJson(o._raw);
-    let dtOrdenha: string | null = null;
-    let dia: string | null = null;
-    if (typeof raw.dtOrdenha === 'string' && raw.dtOrdenha) {
-      const d = diaLocal(raw.dtOrdenha);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
-        dtOrdenha = normalizarDataHora(raw.dtOrdenha);
-        dia = d;
+  // Preenche as colunas novas numa transação só (uma UPDATE por linha em autocommit é lenta
+  // num aparelho com muitas ordenhas) e lendo por blocos de rowid. Se falhar, desfaz tudo e
+  // repassa o erro: user_version fica em 12 e a próxima abertura roda de novo.
+  await execute('BEGIN');
+  try {
+    let ultimoRowid = -1;
+    for (;;) {
+      const bloco = await queryAll<{ rid: number; id: string; _raw: string }>(
+        'SELECT rowid AS rid, id, _raw FROM ordenhas WHERE rowid > ? ORDER BY rowid LIMIT ?',
+        [ultimoRowid, TAMANHO_BLOCO_V13],
+      );
+      if (!bloco.length) break;
+      for (const o of bloco) {
+        const raw = parseJson(o._raw);
+        let dtOrdenha: string | null = null;
+        let dia: string | null = null;
+        if (typeof raw.dtOrdenha === 'string' && raw.dtOrdenha) {
+          const d = diaLocal(raw.dtOrdenha);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+            dtOrdenha = normalizarDataHora(raw.dtOrdenha);
+            dia = d;
+          }
+        }
+        const qt = raw.qtOrdenha == null || raw.qtOrdenha === '' ? NaN : Number(raw.qtOrdenha);
+        await execute(
+          'UPDATE ordenhas SET dtOrdenha = ?, dia = ?, periodo = ?, qtOrdenha = ? WHERE id = ?',
+          [dtOrdenha, dia, raw.periodo ?? null, Number.isFinite(qt) ? qt : null, o.id],
+        );
+      }
+      ultimoRowid = bloco[bloco.length - 1].rid;
+    }
+
+    const ops = await queryAll<{ id: string; payload: string }>(
+      'SELECT id, payload FROM pending_operations',
+    );
+    for (const op of ops) {
+      const recordId = parseJson(op.payload).id;
+      if (recordId != null) {
+        await execute('UPDATE pending_operations SET recordId = ? WHERE id = ?', [
+          String(recordId),
+          op.id,
+        ]);
       }
     }
-    const qt = raw.qtOrdenha == null || raw.qtOrdenha === '' ? NaN : Number(raw.qtOrdenha);
-    await execute(
-      'UPDATE ordenhas SET dtOrdenha = ?, dia = ?, periodo = ?, qtOrdenha = ? WHERE id = ?',
-      [dtOrdenha, dia, raw.periodo ?? null, Number.isFinite(qt) ? qt : null, o.id],
-    );
-  }
-
-  const ops = await queryAll<{ id: string; payload: string }>(
-    'SELECT id, payload FROM pending_operations',
-  );
-  for (const op of ops) {
-    const recordId = parseJson(op.payload).id;
-    if (recordId != null) {
-      await execute('UPDATE pending_operations SET recordId = ? WHERE id = ?', [
-        String(recordId),
-        op.id,
-      ]);
-    }
+    await execute('COMMIT');
+  } catch (e) {
+    await execute('ROLLBACK').catch(() => undefined);
+    throw e;
   }
 }

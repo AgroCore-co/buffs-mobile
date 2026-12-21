@@ -5,13 +5,15 @@ import { colors } from '../../styles/colors';
 import { IconeCheck } from '../../icons/linha';
 
 type Props = {
+  /** Um valor por salvamento: dois salvamentos com o mesmo texto reiniciam os 5 s. */
+  chave: string;
   texto: string;
   onDesfazer: () => void;
   onSumir: () => void;
   duracaoMs?: number;
 };
 
-export const BarraDesfazer: React.FC<Props> = ({ texto, onDesfazer, onSumir, duracaoMs = 5000 }) => {
+export const BarraDesfazer: React.FC<Props> = ({ chave, texto, onDesfazer, onSumir, duracaoMs = 5000 }) => {
   const { t } = useTranslation('lactacao');
   const sumir = useRef(onSumir);
   sumir.current = onSumir;
@@ -19,7 +21,7 @@ export const BarraDesfazer: React.FC<Props> = ({ texto, onDesfazer, onSumir, dur
   useEffect(() => {
     const id = setTimeout(() => sumir.current(), duracaoMs);
     return () => clearTimeout(id);
-  }, [texto, duracaoMs]);
+  }, [chave, texto, duracaoMs]);
 
   return (
     <View style={styles.barra}>

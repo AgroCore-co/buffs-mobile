@@ -87,6 +87,44 @@ describe('migração v13', () => {
     await runMigrations();
   });
 
+  it('falha no meio do preenchimento desfaz tudo, fica em v12 e roda de novo depois', async () => {
+    await criarTabelasV12();
+    const raw = JSON.stringify({ dtOrdenha: '2026-12-17 03:00:00+00', periodo: 'M', qtOrdenha: '8.500' });
+    await execute(`INSERT INTO ordenhas (id, updatedAt, _raw) VALUES ('o1', '2026-12-17', ?)`, [raw]);
+    await execute(`INSERT INTO ordenhas (id, updatedAt, _raw) VALUES ('o2', '2026-12-17', ?)`, [raw]);
+
+    const db = require('../../test-utils/sqliteDb');
+    const original = db.execute;
+    let updates = 0;
+    const spy = jest.spyOn(db, 'execute').mockImplementation(async (...args: any[]) => {
+      const sql = String(args[0]);
+      if (sql.startsWith('UPDATE ordenhas') && ++updates === 2) throw new Error('falhou');
+      return original(...args);
+    });
+    await expect(runMigrations()).rejects.toThrow('falhou');
+    spy.mockRestore();
+
+    const o1 = await queryFirst<any>(`SELECT * FROM ordenhas WHERE id = 'o1'`);
+    expect(o1.dia).toBeNull(); // desfeito
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(12);
+
+    await runMigrations();
+    const linhas = await queryAll<any>(`SELECT dia FROM ordenhas ORDER BY id`);
+    expect(linhas.map((l) => l.dia)).toEqual(['2026-12-17', '2026-12-17']);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(13);
+  });
+
+  it('preenche mais linhas que um bloco de leitura', async () => {
+    await criarTabelasV12();
+    const raw = JSON.stringify({ dtOrdenha: '2026-12-17 03:00:00+00', periodo: 'T', qtOrdenha: 5 });
+    for (let i = 0; i < 1203; i++) {
+      await execute(`INSERT INTO ordenhas (id, updatedAt, _raw) VALUES (?, '2026-12-17', ?)`, [`o${i}`, raw]);
+    }
+    await runMigrations();
+    const r = await queryFirst<any>(`SELECT COUNT(*) AS n FROM ordenhas WHERE dia = '2026-12-17' AND qtOrdenha = 5`);
+    expect(r.n).toBe(1203);
+  });
+
   it('getEntityExtras ordenhas devolve dia e qtOrdenha numérico', () => {
     const e = getEntityExtras('ordenhas', {
       idBufala: 'b1', dtOrdenha: '2026-12-17 03:00:00+00', periodo: 'M', qtOrdenha: '8.500',

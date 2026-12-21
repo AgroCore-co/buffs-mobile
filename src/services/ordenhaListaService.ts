@@ -199,8 +199,11 @@ async function montarLinhas(rows: LinhaSql[], agora: Date): Promise<LinhaOrdenha
     const pertoDeSecar = emLactacao && r.perto === 1;
     const ordenhaDoTurno = emLactacao ? resumo(turno.get(r.idCiclo)) : null;
     let diasLactacao: number | null = null;
-    if (r.dtParto) {
-      const d = diasDeLactacao(r.dtParto, r.dtSecagemReal, agora);
+    // Seca: conta até a secagem (real ou, sem ela, a prevista). Sem nenhuma das duas não
+    // dá para saber: fica sem número ("Secou"), em vez de crescer todo dia até hoje.
+    const fimSeca = emLactacao ? r.dtSecagemReal : r.dtSecagemReal ?? r.dtSecagemPrevista;
+    if (r.dtParto && (emLactacao || fimSeca)) {
+      const d = diasDeLactacao(r.dtParto, fimSeca ?? null, agora);
       diasLactacao = Number.isFinite(d) ? d : null;
     }
     const numero = r.numeroCiclo == null ? null : Number(r.numeroCiclo);

@@ -450,7 +450,7 @@ export const LactacaoScreen = () => {
       )}
 
       {barra && (
-        <BarraDesfazer texto={barra.texto} onDesfazer={desfazer} onSumir={() => setBarra(null)} />
+        <BarraDesfazer chave={barra.id} texto={barra.texto} onDesfazer={desfazer} onSumir={() => setBarra(null)} />
       )}
 
       {folha?.tipo === 'anotar' && (

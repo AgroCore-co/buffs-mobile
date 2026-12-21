@@ -44,6 +44,10 @@ describe('textoLinha', () => {
     const l = { ...base, emLactacao: false, situacao: 'seca' as const, diasLactacao: 290, ultimaOrdenha: null };
     expect(textoLinha(l, agora, t).abaixo).toBe('Secou com 290 dias');
   });
+  it('seca sem dias conhecidos: só "Secou"', () => {
+    const l = { ...base, emLactacao: false, situacao: 'seca' as const, diasLactacao: null, ultimaOrdenha: null };
+    expect(textoLinha(l, agora, t).abaixo).toBe('Secou');
+  });
   it('sem nenhuma ordenha', () => {
     const l = { ...base, ultimaOrdenha: null };
     expect(textoLinha(l, agora, t).abaixo).toBe('Ainda sem ordenha');

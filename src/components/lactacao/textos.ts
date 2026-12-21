@@ -62,13 +62,15 @@ export function textoLinha(
  * Data à meia-noite local é dia sem hora (veio do servidor): mostra só o dia.
  */
 export function quandoRegistro(dt: string, agora: Date, t: TFunction<'lactacao'>): string {
-  const d = dayjs(new Date(normalizarDataHora(dt)));
+  // "YYYY-MM-DD" é um dia local (new Date leria como meia-noite UTC, o dia anterior aqui).
+  const soDia = /^\d{4}-\d{2}-\d{2}$/.test(dt);
+  const d = soDia ? dayjs(dt) : dayjs(new Date(normalizarDataHora(dt)));
   const hoje = dayjs(agora).format('YYYY-MM-DD');
   const dia = d.format('YYYY-MM-DD');
   const tipo =
     dia === hoje ? 'hoje' : dia === dayjs(hoje).subtract(1, 'day').format('YYYY-MM-DD') ? 'ontem' : 'data';
   const data = d.format('DD/MM');
-  if (d.hour() === 0 && d.minute() === 0) {
+  if (soDia || (d.hour() === 0 && d.minute() === 0)) {
     return tipo === 'data' ? data : t(`v2.${tipo}`);
   }
   const horaTxt = d.minute() === 0 ? `${d.hour()}h` : `${d.hour()}h${d.format('mm')}`;

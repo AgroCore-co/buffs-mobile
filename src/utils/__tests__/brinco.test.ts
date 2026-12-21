@@ -10,4 +10,14 @@ describe('separarBrinco', () => {
     expect(separarBrinco('A1B22')).toEqual({ prefixo: 'A1B', numero: '22' });
     expect(separarBrinco('1234567890')).toEqual({ prefixo: '', numero: '1234567890' });
   });
+
+  it('mantém as letras depois do número (brincos diferentes, etiquetas diferentes)', () => {
+    expect(separarBrinco('BUFF-028A')).toEqual({ prefixo: 'BUFF', numero: '028A' });
+    expect(separarBrinco('BUFF-028B')).toEqual({ prefixo: 'BUFF', numero: '028B' });
+    expect(separarBrinco('IZ-10B')).toEqual({ prefixo: 'IZ', numero: '10B' });
+  });
+  it('etiqueta nunca vazia', () => {
+    expect(separarBrinco('').numero).toBe('?');
+    expect(separarBrinco('   ').numero).toBe('?');
+  });
 });

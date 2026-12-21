@@ -36,6 +36,7 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
   const fechar = useRef(onFechar);
   fechar.current = onFechar;
   const [teclado, setTeclado] = useState(false);
+  const reabriuTeclado = useRef(false);
 
   useEffect(() => {
     ref.current?.present();
@@ -68,9 +69,11 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
     });
     const mostra = Keyboard.addListener('keyboardDidShow', (e) => {
       setTeclado(true);
-      if (e.endCoordinates.height < ALTURA_MINIMA_TECLADO) {
+      if (e.endCoordinates.height < ALTURA_MINIMA_TECLADO && !reabriuTeclado.current) {
         // Na primeira vez que o teclado abre, o Android avisa a altura no meio da animação
         // (ex.: 32 em vez de 287) e a folha não sobe. Reabrir o teclado traz a altura certa.
+        // Só uma vez por folha: teclado flutuante/dividido é baixo de verdade e entraria em laço.
+        reabriuTeclado.current = true;
         const campo = TextInput.State.currentlyFocusedInput();
         campo?.blur();
         setTimeout(() => campo?.focus(), 120);

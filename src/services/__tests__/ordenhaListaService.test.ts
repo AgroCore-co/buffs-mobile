@@ -224,6 +224,20 @@ describe('listarOrdenha', () => {
     expect(aurora.emLactacao).toBe(true);
   });
 
+  it('seca sem secagem real conta até a prevista; sem nenhuma fica sem número', async () => {
+    await bufala('b7', 'IZ-107', 'Estrela');
+    await ciclo('c7', 'b7', 'Seca', { dtParto: '2026-01-01', dtSecagemPrevista: '2026-11-01' });
+    await bufala('b8', 'IZ-108', 'Flor');
+    await ciclo('c8', 'b8', 'Seca', { dtParto: '2026-01-01' });
+    const secas = (await listar('secas')).itens;
+    const estrela = secas.find((l) => l.brinco === 'IZ-107')!;
+    const flor = secas.find((l) => l.brinco === 'IZ-108')!;
+    // 2026-01-01 -> 2026-11-01 = 304 dias (não até hoje)
+    expect(estrela.diasLactacao).toBe(304);
+    expect(flor.diasLactacao).toBeNull();
+    expect(flor.situacao).toBe('seca');
+  });
+
   it("busca por 'IZ-104', '104' e 'mimo' acha a Mimosa mesmo estando em Feitas", async () => {
     await ordenha('o4', 'c4', 'b4', '2026-12-17T07:00:00-03:00', 'M');
     for (const busca of ['IZ-104', '104', 'mimo', 'MIMO', 'iz104']) {
