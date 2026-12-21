@@ -2,6 +2,7 @@ import { queryAll, queryFirst, execute } from "../database/db";
 import { enqueue } from "./pendingOperationsService";
 import uuid from "react-native-uuid";
 import { normalizePayload } from '../utils/normalizePayload';
+import { extrasPesagem } from '../database/schema';
 
 const ZOOTEC_FIELD_MAP = {
   condicaoCorporal: ['condicao_corporal'],
@@ -41,11 +42,12 @@ export const zootecService = {
     const id = uuid.v4() as string;
     const now = new Date().toISOString();
     const newRecord = { ...d, id, idZootec: id, bufaloId: id_bufalo, createdAt: now, updatedAt: now };
+    const x = extrasPesagem(newRecord);
 
     await execute(
-      `INSERT INTO pesagens (id, bufaloId, propriedadeId, _raw, _synced, updatedAt)
-       VALUES (?, ?, ?, ?, 0, ?)`,
-      [id, id_bufalo, d.idPropriedade ?? null, JSON.stringify(newRecord), now],
+      `INSERT INTO pesagens (id, bufaloId, propriedadeId, _raw, _synced, updatedAt, dtRegistro, peso, condicaoCorporal)
+       VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      [id, id_bufalo, d.idPropriedade ?? null, JSON.stringify(newRecord), now, x.dtRegistro, x.peso, x.condicaoCorporal],
     );
     await enqueue("pesagens", "CREATE", newRecord);
     return newRecord;
@@ -61,9 +63,10 @@ export const zootecService = {
     );
     const merged = { ...(existing ? JSON.parse(existing._raw) : {}), ...normalized, id: id_zootec, updatedAt: now };
 
+    const x = extrasPesagem(merged);
     await execute(
-      `UPDATE pesagens SET _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?`,
-      [JSON.stringify(merged), now, id_zootec],
+      `UPDATE pesagens SET _raw = ?, _synced = 0, updatedAt = ?, dtRegistro = ?, peso = ?, condicaoCorporal = ? WHERE id = ?`,
+      [JSON.stringify(merged), now, x.dtRegistro, x.peso, x.condicaoCorporal, id_zootec],
     );
     await enqueue("pesagens", "UPDATE", merged);
     return merged;

@@ -2,6 +2,7 @@ import { queryAll, queryFirst, execute } from "../database/db";
 import { enqueue } from "./pendingOperationsService";
 import uuid from "react-native-uuid";
 import { normalizePayload } from '../utils/normalizePayload';
+import { extrasSanitario } from '../database/schema';
 
 export interface Medicacao {
   id_medicacao: string;
@@ -26,11 +27,14 @@ export const sanitarioService = {
     const id = uuid.v4() as string;
     const now = new Date().toISOString();
     const newRecord = { ...d, id, createdAt: now, updatedAt: now };
+    const x = extrasSanitario(newRecord);
 
     await execute(
-      `INSERT INTO eventos_sanitarios (id, bufaloId, propriedadeId, tipo, _raw, _synced, updatedAt)
-       VALUES (?, ?, ?, ?, ?, 0, ?)`,
-      [id, d.idBufalo ?? null, d.idPropriedade ?? null, d.tipo ?? null, JSON.stringify(newRecord), now],
+      `INSERT INTO eventos_sanitarios (id, bufaloId, propriedadeId, tipo, _raw, _synced, updatedAt,
+         dtAplicacao, dtRetorno, necessitaRetorno, idMedicao, dosagem, unidade)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, d.idBufalo ?? null, d.idPropriedade ?? null, d.tipo ?? null, JSON.stringify(newRecord), now,
+        x.dtAplicacao, x.dtRetorno, x.necessitaRetorno, x.idMedicao, x.dosagem, x.unidade],
     );
     await enqueue("eventos_sanitarios", "CREATE", newRecord);
     return newRecord;
@@ -111,9 +115,11 @@ export const sanitarioService = {
     const normalized = normalizePayload(payload, SANITARIO_FIELD_MAP);
     const merged = { ...(existing ? JSON.parse(existing._raw) : {}), ...normalized, id: id_sanit, updatedAt: now };
 
+    const x = extrasSanitario(merged);
     await execute(
-      `UPDATE eventos_sanitarios SET _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?`,
-      [JSON.stringify(merged), now, id_sanit],
+      `UPDATE eventos_sanitarios SET _raw = ?, _synced = 0, updatedAt = ?,
+         dtAplicacao = ?, dtRetorno = ?, necessitaRetorno = ?, idMedicao = ?, dosagem = ?, unidade = ? WHERE id = ?`,
+      [JSON.stringify(merged), now, x.dtAplicacao, x.dtRetorno, x.necessitaRetorno, x.idMedicao, x.dosagem, x.unidade, id_sanit],
     );
     await enqueue("eventos_sanitarios", "UPDATE", merged);
     return merged;

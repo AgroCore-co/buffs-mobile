@@ -62,6 +62,49 @@ function extrasOrdenha(r: any): Record<string, any> {
   };
 }
 
+const pick = (r: any, ...chaves: string[]): any => {
+  for (const k of chaves) if (r?.[k] != null && r[k] !== '') return r[k];
+  return null;
+};
+const num = (v: any): number | null => {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const txt = (v: any): string | null => (v == null || v === '' ? null : String(v));
+
+// v14 — colunas consultáveis de pesagens, eventos sanitários e búfalos (camelCase e snake_case)
+export function extrasPesagem(r: any): Record<string, any> {
+  const cc = num(pick(r, 'condicaoCorporal', 'condicao_corporal'));
+  return {
+    dtRegistro: txt(pick(r, 'dtRegistro', 'dt_registro')),
+    peso: num(r?.peso),
+    condicaoCorporal: cc == null ? null : Math.trunc(cc),
+  };
+}
+
+export function extrasSanitario(r: any): Record<string, any> {
+  const nr = pick(r, 'necessitaRetorno', 'necessita_retorno');
+  let necessita: number | null = null;
+  if (nr != null) necessita = nr === true || nr === 1 || nr === '1' || String(nr).toLowerCase() === 'true' ? 1 : 0;
+  return {
+    dtAplicacao: txt(pick(r, 'dtAplicacao', 'dt_aplicacao')),
+    dtRetorno: txt(pick(r, 'dtRetorno', 'dt_retorno')),
+    necessitaRetorno: necessita,
+    idMedicao: txt(pick(r, 'idMedicao', 'id_medicao', 'idMedicacao')),
+    dosagem: num(r?.dosagem),
+    unidade: txt(pick(r, 'unidade', 'unidadeMedida', 'unidade_medida')),
+  };
+}
+
+export function extrasBufaloV14(r: any): Record<string, any> {
+  return {
+    nome: txt(r?.nome),
+    dtNascimento: txt(pick(r, 'dtNascimento', 'dt_nascimento')),
+    idGrupo: txt(pick(r, 'idGrupo', 'id_grupo') ?? r?.grupo?.idGrupo),
+  };
+}
+
 // Retorna colunas queryáveis por entidade (além de id/updatedAt/deletedAt/_raw)
 export function getEntityExtras(entity: string, record: any): Record<string, any> {
   const idProp = { propriedadeId: record.idPropriedade ?? record.propriedadeId ?? null };
@@ -75,6 +118,7 @@ export function getEntityExtras(entity: string, record: any): Record<string, any
         nivelMaturidade: record.nivelMaturidade ?? null,
         idRaca: record.idRaca ?? null,
         microchip: record.microchip ?? null,
+        ...extrasBufaloV14(record),
       };
     case 'ciclos_lactacao':
       return { ...idProp, idBufala: record.idBufala ?? null, status: record.status ?? null };
@@ -83,11 +127,11 @@ export function getEntityExtras(entity: string, record: any): Record<string, any
     case 'racas':
       return { nome: record.nome ?? null };
     case 'pesagens':
-      return { ...idProp, bufaloId: record.idBufalo ?? record.bufaloId ?? null };
+      return { ...idProp, bufaloId: record.idBufalo ?? record.bufaloId ?? null, ...extrasPesagem(record) };
     case 'medicamentos':
       return { ...idProp, nome: record.medicacao ?? record.nome ?? null };
     case 'eventos_sanitarios':
-      return { ...idProp, bufaloId: record.idBufalo ?? record.bufaloId ?? null };
+      return { ...idProp, bufaloId: record.idBufalo ?? record.bufaloId ?? null, ...extrasSanitario(record) };
     case 'alertas':
       return { ...idProp, lido: record.visto ? 1 : (record.lido ? 1 : 0) };
     case 'reproducoes':
@@ -120,6 +164,9 @@ export const CREATE_TABLES_SQL: string[] = [
     nivelMaturidade TEXT,
     idRaca          TEXT,
     microchip       TEXT,
+    nome            TEXT,
+    dtNascimento    TEXT,
+    idGrupo         TEXT,
     updatedAt       TEXT NOT NULL,
     deletedAt       TEXT,
     _synced         INTEGER NOT NULL DEFAULT 0,
@@ -159,12 +206,16 @@ export const CREATE_TABLES_SQL: string[] = [
     id            TEXT PRIMARY KEY,
     propriedadeId TEXT,
     bufaloId      TEXT,
+    dtRegistro    TEXT,
+    peso          REAL,
+    condicaoCorporal INTEGER,
     updatedAt     TEXT NOT NULL,
     deletedAt     TEXT,
     _synced       INTEGER NOT NULL DEFAULT 0,
     _raw          TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_pesagens_bufalo ON pesagens(bufaloId)`,
+  `CREATE INDEX IF NOT EXISTS idx_pesagens_bufalo_dt ON pesagens(bufaloId, dtRegistro)`,
   `CREATE TABLE IF NOT EXISTS medicamentos (
     id            TEXT PRIMARY KEY,
     propriedadeId TEXT,
@@ -179,12 +230,26 @@ export const CREATE_TABLES_SQL: string[] = [
     propriedadeId TEXT,
     bufaloId      TEXT,
     tipo          TEXT,
+    dtAplicacao   TEXT,
+    dtRetorno     TEXT,
+    necessitaRetorno INTEGER,
+    idMedicao     TEXT,
+    dosagem       REAL,
+    unidade       TEXT,
     updatedAt     TEXT NOT NULL,
     deletedAt     TEXT,
     _synced       INTEGER NOT NULL DEFAULT 0,
     _raw          TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_sanitario_bufalo ON eventos_sanitarios(bufaloId)`,
+  `CREATE INDEX IF NOT EXISTS idx_sanit_retorno ON eventos_sanitarios(propriedadeId, necessitaRetorno, dtRetorno)`,
+  `CREATE TABLE IF NOT EXISTS lidas (
+    id            TEXT PRIMARY KEY,
+    propriedadeId TEXT,
+    estado        TEXT NOT NULL,
+    criadaEm      TEXT NOT NULL,
+    encerradaEm   TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS alertas (
     id            TEXT PRIMARY KEY,
     propriedadeId TEXT,
