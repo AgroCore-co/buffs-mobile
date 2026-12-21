@@ -94,6 +94,21 @@ describe('listarRebanho', () => {
     const inativos = await listarRebanho({ propriedadeId: P, busca: '', filtros: { status: false }, offset: 0 });
     expect(inativos.itens.map(i => [i.id, i.ativo])).toEqual([['b2', false]]);
   });
+
+  it('com datas do servidor ("... 03:00:00+00") vindas do sync, o último peso é o mais novo', async () => {
+    const { upsertBatch } = require('../syncService');
+    await bufalo('b1', 'IZ-1');
+    await upsertBatch('pesagens', [
+      { id: 'p1', idBufalo: 'b1', idPropriedade: P, peso: 400, condicaoCorporal: 3, dtRegistro: '2026-11-10 03:00:00+00' },
+      { id: 'p2', idBufalo: 'b1', idPropriedade: P, peso: 500, condicaoCorporal: 3, dtRegistro: '2026-12-10 03:00:00+00' },
+      { id: 'p3', idBufalo: 'b1', idPropriedade: P, peso: 300, condicaoCorporal: 4, dtRegistro: '2026-10-10 03:00:00+00' },
+    ]);
+    const r = await listarRebanho({ propriedadeId: P, busca: '', filtros: {}, offset: 0 });
+    expect(r.itens[0].ultimoPeso).toBe(500);
+    const f = await getFicha('b1', agora);
+    expect(f.animal.ultimoPeso).toBe(500);
+    expect(f.ultimoEscore).toBe(3);
+  });
 });
 
 describe('buscarPorTag', () => {

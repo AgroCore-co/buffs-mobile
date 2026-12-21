@@ -134,6 +134,16 @@ describe('lidaService', () => {
     expect(f.ids).toEqual(['m']);
   });
 
+  it('filtro de idade funciona com a data de nascimento do servidor ("... 03:00:00+00") vinda do sync', async () => {
+    const { upsertBatch } = require('../syncService');
+    await upsertBatch('bufalos', [
+      { id: 'm', idPropriedade: P, brinco: '010', sexo: 'M', status: true, dtNascimento: '2025-12-20 03:00:00+00' },
+      { id: 'n', idPropriedade: P, brinco: '011', sexo: 'F', status: true, dtNascimento: '2022-12-20 03:00:00+00' },
+    ]);
+    const e = await iniciarLida(P, lista({ modo: 'lista', idadeMeses: { de: 6, ate: 24 } }), agora);
+    expect(e.ids).toEqual(['m']);
+  });
+
   it('filtra por retorno de hoje', async () => {
     await execute(
       `INSERT INTO eventos_sanitarios (id, propriedadeId, bufaloId, necessitaRetorno, dtRetorno, updatedAt, deletedAt, _synced, _raw)

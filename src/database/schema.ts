@@ -72,12 +72,18 @@ const num = (v: any): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 const txt = (v: any): string | null => (v == null || v === '' ? null : String(v));
+// Datas do servidor chegam como "2026-12-10 03:00:00+00", que o julianday() do SQLite não entende;
+// normaliza para "2026-12-10T03:00:00+00:00". Datas puras ("2026-12-10") ficam como estão.
+const data = (v: any): string | null => {
+  const t = txt(v);
+  return t == null ? null : normalizarDataHora(t);
+};
 
 // v14 — colunas consultáveis de pesagens, eventos sanitários e búfalos (camelCase e snake_case)
 export function extrasPesagem(r: any): Record<string, any> {
   const cc = num(pick(r, 'condicaoCorporal', 'condicao_corporal'));
   return {
-    dtRegistro: txt(pick(r, 'dtRegistro', 'dt_registro')),
+    dtRegistro: data(pick(r, 'dtRegistro', 'dt_registro')),
     peso: num(r?.peso),
     condicaoCorporal: cc == null ? null : Math.trunc(cc),
   };
@@ -88,8 +94,8 @@ export function extrasSanitario(r: any): Record<string, any> {
   let necessita: number | null = null;
   if (nr != null) necessita = nr === true || nr === 1 || nr === '1' || String(nr).toLowerCase() === 'true' ? 1 : 0;
   return {
-    dtAplicacao: txt(pick(r, 'dtAplicacao', 'dt_aplicacao')),
-    dtRetorno: txt(pick(r, 'dtRetorno', 'dt_retorno')),
+    dtAplicacao: data(pick(r, 'dtAplicacao', 'dt_aplicacao')),
+    dtRetorno: data(pick(r, 'dtRetorno', 'dt_retorno')),
     necessitaRetorno: necessita,
     idMedicao: txt(pick(r, 'idMedicao', 'id_medicao', 'idMedicacao')),
     dosagem: num(r?.dosagem),
@@ -100,7 +106,7 @@ export function extrasSanitario(r: any): Record<string, any> {
 export function extrasBufaloV14(r: any): Record<string, any> {
   return {
     nome: txt(r?.nome),
-    dtNascimento: txt(pick(r, 'dtNascimento', 'dt_nascimento')),
+    dtNascimento: data(pick(r, 'dtNascimento', 'dt_nascimento')),
     idGrupo: txt(pick(r, 'idGrupo', 'id_grupo') ?? r?.grupo?.idGrupo),
   };
 }

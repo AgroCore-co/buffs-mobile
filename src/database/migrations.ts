@@ -2,7 +2,7 @@ import { CREATE_TABLES_SQL, extrasPesagem, extrasSanitario, extrasBufaloV14 } fr
 import { execute, queryAll, queryFirst } from './db';
 import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
 
-const CURRENT_VERSION = 14;
+const CURRENT_VERSION = 15;
 const TAMANHO_BLOCO_V13 = 500;
 
 const LEGACY_TABLES = [
@@ -85,7 +85,10 @@ export async function runMigrations(): Promise<void> {
       await migrarV13();
     }
     if (version < 14) {
+      // a v14 já grava as datas normalizadas; a v15 só reprocessa quem parou na v14
       await migrarV14();
+    } else if (version < 15) {
+      await migrarV15();
     }
   }
 
@@ -194,27 +197,7 @@ async function migrarV14(): Promise<void> {
       await execute(`ALTER TABLE ${tabela} ADD COLUMN ${nome} ${tipo}`);
     }
   };
-  const alvos: { tabela: string; colunas: [string, string][]; extras: (r: any) => Record<string, any> }[] = [
-    {
-      tabela: 'pesagens',
-      colunas: [['dtRegistro', 'TEXT'], ['peso', 'REAL'], ['condicaoCorporal', 'INTEGER']],
-      extras: extrasPesagem,
-    },
-    {
-      tabela: 'eventos_sanitarios',
-      colunas: [
-        ['dtAplicacao', 'TEXT'], ['dtRetorno', 'TEXT'], ['necessitaRetorno', 'INTEGER'],
-        ['idMedicao', 'TEXT'], ['dosagem', 'REAL'], ['unidade', 'TEXT'],
-      ],
-      extras: extrasSanitario,
-    },
-    {
-      tabela: 'bufalos',
-      colunas: [['nome', 'TEXT'], ['dtNascimento', 'TEXT'], ['idGrupo', 'TEXT']],
-      extras: extrasBufaloV14,
-    },
-  ];
-  for (const a of alvos) {
+  for (const a of ALVOS_V14) {
     for (const [nome, tipo] of a.colunas) await addColuna(a.tabela, nome, tipo);
   }
   await execute(
@@ -231,7 +214,41 @@ async function migrarV14(): Promise<void> {
     encerradaEm   TEXT
   )`);
 
-  // Preenchimento em transação única, em blocos por rowid; falhou, desfaz e user_version fica em 13.
+  // Falhou, desfaz e user_version fica em 13.
+  await preencherExtras(ALVOS_V14);
+}
+
+// v15 — datas do servidor ("2026-12-10 03:00:00+00") ficaram cruas na v14 e o julianday() não as lia.
+// Reprocessa as colunas a partir de _raw com os extras que agora normalizam. Falhou, fica em 14.
+async function migrarV15(): Promise<void> {
+  await preencherExtras(ALVOS_V14);
+}
+
+type AlvoExtras = { tabela: string; colunas: [string, string][]; extras: (r: any) => Record<string, any> };
+
+const ALVOS_V14: AlvoExtras[] = [
+  {
+    tabela: 'pesagens',
+    colunas: [['dtRegistro', 'TEXT'], ['peso', 'REAL'], ['condicaoCorporal', 'INTEGER']],
+    extras: extrasPesagem,
+  },
+  {
+    tabela: 'eventos_sanitarios',
+    colunas: [
+      ['dtAplicacao', 'TEXT'], ['dtRetorno', 'TEXT'], ['necessitaRetorno', 'INTEGER'],
+      ['idMedicao', 'TEXT'], ['dosagem', 'REAL'], ['unidade', 'TEXT'],
+    ],
+    extras: extrasSanitario,
+  },
+  {
+    tabela: 'bufalos',
+    colunas: [['nome', 'TEXT'], ['dtNascimento', 'TEXT'], ['idGrupo', 'TEXT']],
+    extras: extrasBufaloV14,
+  },
+];
+
+/** Recalcula as colunas extras a partir de _raw, em transação única e em blocos por rowid. */
+async function preencherExtras(alvos: AlvoExtras[]): Promise<void> {
   await execute('BEGIN');
   try {
     for (const a of alvos) {
