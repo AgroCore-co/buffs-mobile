@@ -326,3 +326,30 @@ export const listarRemedios = async (propriedadeId: string): Promise<Remedio[]> 
     })
     .sort((a, b) => b.usos - a.usos || a.nome.localeCompare(b.nome, 'pt-BR'));
 };
+
+/** Raças com mais animais ativos na propriedade (as "mais usadas" do cadastro). */
+export const racasMaisUsadas = async (propriedadeId: string, limite = 3): Promise<string[]> => {
+  const rows = await queryAll<{ idRaca: string }>(
+    `SELECT idRaca FROM bufalos
+     WHERE propriedadeId = ? AND deletedAt IS NULL AND idRaca IS NOT NULL AND idRaca <> ''
+     GROUP BY idRaca ORDER BY COUNT(*) DESC, idRaca ASC LIMIT ?`,
+    [propriedadeId, limite],
+  );
+  return rows.map(r => r.idRaca);
+};
+
+/** Para "nasceu aqui": raça da mãe e o macho da última reprodução dela (se houver). */
+export const sugestoesDaMae = async (
+  maeId: string,
+): Promise<{ idRaca: string | null; pai: { id: string; brinco: string } | null }> => {
+  const mae = await queryFirst<{ idRaca: string | null }>(`SELECT idRaca FROM bufalos WHERE id = ?`, [maeId]);
+  const pai = await queryFirst<{ id: string; brinco: string }>(
+    `SELECT m.id AS id, m.brinco AS brinco
+     FROM reproducoes r
+     JOIN bufalos m ON m.id = json_extract(r._raw, '$.idBufalo') AND m.sexo = 'M' AND m.deletedAt IS NULL
+     WHERE r.bufaloId = ? AND r.deletedAt IS NULL
+     ORDER BY julianday(json_extract(r._raw, '$.dtEvento')) DESC LIMIT 1`,
+    [maeId],
+  );
+  return { idRaca: mae?.idRaca || null, pai: pai ?? null };
+};

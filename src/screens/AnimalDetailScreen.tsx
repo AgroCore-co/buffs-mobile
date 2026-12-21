@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import { TopoFicha } from "../components/rebanho/TopoFicha";
 import { FolhaPesar } from "../components/rebanho/FolhaPesar";
 import { FolhaMedicar } from "../components/rebanho/FolhaMedicar";
+import { FolhaBaixa } from "../components/rebanho/FolhaBaixa";
 import { BarraDesfazer } from "../components/lactacao/BarraDesfazer";
 import { getAvisos, getFicha, listarRemedios, type Aviso, type Ficha, type Remedio } from "../services/rebanhoService";
 import { desfazerBaixa, desfazerRegistro } from "../services/manejoService";
@@ -76,9 +77,9 @@ export const AnimalDetailScreen = () => {
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [remedios, setRemedios] = useState<Remedio[]>([]);
-  const [folha, setFolha] = useState<"pesar" | "medicar" | null>(null);
+  const [folha, setFolha] = useState<"pesar" | "medicar" | "baixa" | null>(null);
   const [historicoAberto, setHistoricoAberto] = useState(false);
-  const [barra, setBarra] = useState<{ chave: string; texto: string; entidade: "pesagens" | "eventos_sanitarios"; idRegistro: string } | null>(null);
+  const [barra, setBarra] = useState<{ chave: string; texto: string; entidade: "pesagens" | "eventos_sanitarios" | "baixa"; idRegistro: string } | null>(null);
 
   const carregarFicha = async () => {
     try {
@@ -105,7 +106,8 @@ export const AnimalDetailScreen = () => {
     const b = barra;
     setBarra(null);
     try {
-      await desfazerRegistro(b.entidade, b.idRegistro);
+      if (b.entidade === "baixa") await desfazerBaixa(b.idRegistro);
+      else await desfazerRegistro(b.entidade, b.idRegistro);
     } catch (err) {
       console.error("Erro ao desfazer:", err);
     }
@@ -124,8 +126,19 @@ export const AnimalDetailScreen = () => {
     fetchData();
   };
 
-  const darBaixa = () => {
-    // TODO(tarefa 12): abrir a FolhaBaixa quando ela existir.
+  const darBaixa = () => setFolha("baixa");
+
+  // Baixa confirmada na folha: atualiza a ficha e oferece desfazer (reativa).
+  const aoDarBaixa = () => {
+    setFolha(null);
+    setBarra({
+      chave: `baixa-${id}-${Date.now()}`,
+      texto: tr("v2.baixa.feita", { em: ficha?.animal.nome ?? ficha?.animal.brinco ?? "" }),
+      entidade: "baixa",
+      idRegistro: id,
+    });
+    carregarFicha();
+    fetchData();
   };
   
   const PAGE_SIZE = 10;
@@ -543,7 +556,11 @@ export const AnimalDetailScreen = () => {
           />
         )}
 
-        {folha === "medicar" && ficha && propriedadeSelecionada && (
+        {folha === "baixa" && ficha && (
+        <FolhaBaixa animal={ficha.animal} onConfirmado={aoDarBaixa} onFechar={() => setFolha(null)} />
+      )}
+
+      {folha === "medicar" && ficha && propriedadeSelecionada && (
           <FolhaMedicar
             animal={ficha.animal}
             propriedadeId={propriedadeSelecionada}

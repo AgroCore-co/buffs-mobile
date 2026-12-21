@@ -22,7 +22,7 @@ import { buscarPorTag, type FiltrosRebanho, type LinhaAnimal as Animal } from '.
 import { IconeMais, IconeNfc } from '../icons/linha';
 import IconFiltro from '../icons/filter';
 import FiltroRebanho from '../components/SearchBar';
-import { CadastrarBufaloForm } from '../components/CriaBufaloBottomSheet';
+import { FolhaNovoAnimal } from '../components/rebanho/FolhaNovoAnimal';
 import BuffaloLoader from '../components/BufaloLoader';
 import { BotaoMais } from '../components/lactacao/BotaoMais';
 import { BotoesManejo } from '../components/rebanho/BotoesManejo';
@@ -216,8 +216,16 @@ export const RebanhoScreen = () => {
         onEscolher={(c) => (c === 'novo' ? setNovoAberto(true) : lerTag())}
       />
 
-      {novoAberto && (
-        <CadastrarBufaloForm onClose={() => setNovoAberto(false)} onSuccess={() => recarregar()} />
+      {novoAberto && !!propriedadeId && (
+        <FolhaNovoAnimal
+          propriedadeId={propriedadeId}
+          onFechar={() => setNovoAberto(false)}
+          onSalvo={brinco => {
+            setNovoAberto(false);
+            ToastAndroid.show(t('v2.novo.salvo', { tag: brinco }), ToastAndroid.SHORT);
+            recarregar();
+          }}
+        />
       )}
 
       {novaLida && (

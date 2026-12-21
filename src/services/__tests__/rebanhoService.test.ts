@@ -14,6 +14,8 @@ import {
   listarRemedios,
   listarRetornos,
   prefixoDaFazenda,
+  racasMaisUsadas,
+  sugestoesDaMae,
 } from '../rebanhoService';
 
 const P = 'p1';
@@ -225,5 +227,45 @@ describe('listarRemedios', () => {
     expect(r.map(x => [x.nome, x.usos])).toEqual([['Zeta', 2], ['Beta', 1], ['Alfa', 0]]);
     expect(r[1].regra).toEqual({ tipo: 'porPeso', quantidade: 1, cadaKg: 50, unidade: 'ml' });
     expect(r[0].regra).toBeNull();
+  });
+});
+
+describe('racasMaisUsadas', () => {
+  it('ordena por quantidade de animais da propriedade e limita', async () => {
+    const comRaca = (id: string, raca: string | null, prop = P) =>
+      execute(
+        `INSERT INTO bufalos (id, propriedadeId, brinco, sexo, status, idRaca, updatedAt, _synced, _raw)
+         VALUES (?, ?, ?, 'F', 1, ?, '2026-01-01', 1, '{}')`,
+        [id, prop, id, raca],
+      );
+    await comRaca('a1', 'r1'); await comRaca('a2', 'r2'); await comRaca('a3', 'r2'); await comRaca('a4', 'r2');
+    await comRaca('a5', 'r3'); await comRaca('a6', 'r3'); await comRaca('a7', 'r4'); await comRaca('a8', null);
+    await comRaca('o1', 'r1', 'outra'); await comRaca('o2', 'r1', 'outra');
+    expect(await racasMaisUsadas(P, 3)).toEqual(['r2', 'r3', 'r1']);
+  });
+});
+
+describe('sugestoesDaMae', () => {
+  const repro = (id: string, mae: string, raw: Record<string, any>) =>
+    execute(
+      `INSERT INTO reproducoes (id, propriedadeId, bufaloId, updatedAt, _synced, _raw) VALUES (?, ?, ?, '2026-01-01', 1, ?)`,
+      [id, P, mae, JSON.stringify(raw)],
+    );
+
+  it('pai da última reprodução com macho e raça da mãe', async () => {
+    await execute(
+      `INSERT INTO bufalos (id, propriedadeId, brinco, sexo, status, idRaca, updatedAt, _synced, _raw)
+       VALUES ('mae', ?, 'IZ-001', 'F', 1, 'r9', '2026-01-01', 1, '{}')`, [P]);
+    await bufalo('pai1', 'IZ-900', null, { sexo: 'M' });
+    await bufalo('pai2', 'IZ-901', null, { sexo: 'M' });
+    await repro('x1', 'mae', { idBufala: 'mae', idBufalo: 'pai1', dtEvento: '2026-03-10' });
+    await repro('x2', 'mae', { idBufala: 'mae', idBufalo: 'pai2', dtEvento: '2026-09-01T12:00:00.000Z' });
+    await repro('x3', 'mae', { idBufala: 'mae', idBufalo: null, dtEvento: '2026-11-01' });
+    expect(await sugestoesDaMae('mae')).toEqual({ idRaca: 'r9', pai: { id: 'pai2', brinco: 'IZ-901' } });
+  });
+
+  it('sem reprodução: pai nulo', async () => {
+    await bufalo('m2', 'IZ-002');
+    expect(await sugestoesDaMae('m2')).toEqual({ idRaca: null, pai: null });
   });
 });
