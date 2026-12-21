@@ -190,6 +190,12 @@
       "medicar": "Medicar",
       "darBaixa": "Dar baixa",
       "reativar": "Reativar"
-    }
+    },
+    "total": "{{n}} animais",
+    "bezerra": "Bezerra",
+    "pesoEm": "{{peso}} kg em {{data}}",
+    "filtros": "Filtros",
+    "lerTagNfc": "Ler tag (NFC)",
+    "novoAnimal": "Novo animal"
   }
 }

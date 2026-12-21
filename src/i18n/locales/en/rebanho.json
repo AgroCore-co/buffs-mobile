@@ -190,6 +190,12 @@
       "medicar": "Medicate",
       "darBaixa": "Remove",
       "reativar": "Reactivate"
-    }
+    },
+    "total": "{{n}} animals",
+    "bezerra": "Calf",
+    "pesoEm": "{{peso}} kg on {{data}}",
+    "filtros": "Filters",
+    "lerTagNfc": "Read tag (NFC)",
+    "novoAnimal": "New animal"
   }
 }
