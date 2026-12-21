@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
+import { BackHandler, Keyboard, ScrollView, StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { useGrupos } from '../hooks/useGrupos';
 import { useAnimaisPorId } from '../hooks/useAnimaisPorId';
 import { decidirAnimal, useEntradaTag, type DecisaoTag } from '../hooks/useEntradaTag';
 import { desfechoSemRemedio, type EstadoLida, type RegistroFeito } from '../services/lidaService';
-import { animaisPorIds, getAvisos, listarRemedios, type Aviso, type LinhaAnimal as Animal, type Remedio } from '../services/rebanhoService';
+import { animaisPorIds, getAvisos, listarRemedios, type LinhaAnimal as Animal, type Remedio } from '../services/rebanhoService';
 import { desfazerRegistro, registrarPesagem } from '../services/manejoService';
 import { getEstadoEnvio, tentarDeNovo, type EstadoEnvio } from '../services/pendingOperationsService';
 import { BarraDesfazer } from '../components/lactacao/BarraDesfazer';
@@ -28,16 +28,10 @@ import { ResumoLida } from '../components/rebanho/ResumoLida';
 import { CampoQualTag } from '../components/rebanho/CampoQualTag';
 import { LinhaAnimal } from '../components/rebanho/LinhaAnimal';
 import { detalheLida, tituloLida } from '../components/rebanho/textosLida';
+import { aoFecharFolha, executarPassos, type FolhaLida } from '../components/rebanho/lidaPassos';
 import type { RootStackParamList } from '../../App';
 
-type DoAnimal = { animal: Animal; avisos: Aviso[]; nota?: string };
-type Folha =
-  | ({ tipo: 'pesar' } & DoAnimal)
-  | ({ tipo: 'medicar'; pesoAgora: number | null; pendente?: PesagemPendente } & DoAnimal)
-  | { tipo: 'escolher'; animais: Animal[] }
-  | { tipo: 'faltam' }
-  | { tipo: 'encerrar' }
-  | { tipo: 'soPesagem'; animal: Animal; pendente: PesagemPendente };
+type Folha = FolhaLida;
 
 type Barra = { chave: string; texto: string; desfazer: () => Promise<void> };
 
@@ -82,6 +76,20 @@ export const LidaScreen = () => {
   const podeSair = useRef(false);
   const encerrando = useRef(false);
   const saidaPendente = useRef<any>(null);
+  // Trava de toque duplo das ações que gravam, e registros já marcados (o mesmo salvamento não marca duas vezes).
+  const trava = useRef(false);
+  const jaMarcados = useRef(new Set<string>());
+
+  // A seta "voltar" do Android com uma folha aberta faz o mesmo que fechar a folha (não pergunta "Encerrar?").
+  useEffect(() => {
+    if (!folha) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (folha.tipo === 'encerrar') saidaPendente.current = null;
+      setFolha(aoFecharFolha(folha));
+      return true;
+    });
+    return () => sub.remove();
+  }, [folha]);
 
   useEffect(() => {
     if (propriedadeId) listarRemedios(propriedadeId).then(setRemedios).catch(err => console.error('LidaScreen: remédios', err));
@@ -182,58 +190,105 @@ export const LidaScreen = () => {
     else seguir(d);
   };
 
-  const registrar = async (animal: Animal, r: Omit<RegistroFeito, 'hora'>, valor: string) => {
+  const comTrava = async (acao: () => Promise<void>) => {
+    if (trava.current) return;
+    trava.current = true;
+    try {
+      await acao();
+    } finally {
+      trava.current = false;
+    }
+  };
+
+  /** Desfazer: tenta cada passo sozinho; se algum falhar, avisa. */
+  const desfazerPassos = (passos: (() => Promise<unknown>)[]) => async () => {
+    const r = await executarPassos(passos);
+    if (r.falhas > 0) ToastAndroid.show(t('v2.lida.erroDesfazer'), ToastAndroid.LONG);
+  };
+
+  const passosDosRegistros = (idPesagem?: string, idMedicacao?: string) => [
+    ...(idPesagem ? [() => desfazerRegistro('pesagens', idPesagem)] : []),
+    ...(idMedicacao ? [() => desfazerRegistro('eventos_sanitarios', idMedicacao)] : []),
+  ];
+
+  /** Registro já gravado: marca na lida e oferece desfazer. Se a marca falhar, avisa que o registro ficou salvo. */
+  const marcarComBarra = async (animal: Animal, r: Omit<RegistroFeito, 'hora'>, valor: string) => {
     const anterior = estado.feitos[animal.id];
     setFolha(null);
     setDigitado('');
-    await lida.marcarFeito(animal.id, { ...r, hora: new Date().toISOString() });
+    try {
+      await lida.marcarFeito(animal.id, { ...r, hora: new Date().toISOString() });
+    } catch (err) {
+      console.error('LidaScreen: marcar feito', err);
+      ToastAndroid.show(t('v2.lida.salvoSemMarcar'), ToastAndroid.LONG);
+    }
     setBarra({
       chave: `${animal.id}-${Date.now()}`,
       texto: t('v2.lida.salvoTxt', { tag: animal.brinco, valor }),
-      desfazer: async () => {
-        if (r.idPesagem) await desfazerRegistro('pesagens', r.idPesagem);
-        if (r.idMedicacao) await desfazerRegistro('eventos_sanitarios', r.idMedicacao);
-        if (anterior) await lida.marcarFeito(animal.id, anterior);
-        else await lida.desmarcarFeito(animal.id);
-      },
+      desfazer: desfazerPassos([
+        ...passosDosRegistros(r.idPesagem, r.idMedicacao),
+        () => (anterior ? lida.marcarFeito(animal.id, anterior) : lida.desmarcarFeito(animal.id)),
+      ]),
     });
   };
 
-  /** "Não vai receber": sai da contagem sem remédio. `idPesagem` = peso do "junto" salvo sozinho. */
-  const naoRecebe = async (animal: Animal, idPesagem?: string) => {
+  /** Chamado pelas folhas depois de gravar: o mesmo registro nunca é marcado duas vezes. */
+  const registrar = async (animal: Animal, r: Omit<RegistroFeito, 'hora'>, valor: string) => {
+    const id = r.idMedicacao ?? r.idPesagem;
+    if (id) {
+      if (jaMarcados.current.has(id)) return;
+      jaMarcados.current.add(id);
+    }
+    await marcarComBarra(animal, r, valor);
+  };
+
+  /** Marca "não vai receber" e oferece desfazer. `idPesagem` = peso do "junto" já gravado sozinho. */
+  const marcarNaoRecebeu = async (animal: Animal, idPesagem?: string) => {
     const anterior = estado.feitos[animal.id];
     setFolha(null);
     setDigitado('');
-    await lida.marcarNaoRecebeu(animal.id);
+    try {
+      await lida.marcarNaoRecebeu(animal.id);
+    } catch (err) {
+      console.error('LidaScreen: não recebeu', err);
+      ToastAndroid.show(t(idPesagem ? 'v2.lida.salvoSemMarcar' : 'v2.erroSalvar'), ToastAndroid.LONG);
+      if (!idPesagem) return;
+    }
     setBarra({
       chave: `${animal.id}-${Date.now()}`,
       texto: t('v2.lida.naoRecebeuTxt', { tag: animal.brinco }),
-      desfazer: async () => {
-        if (idPesagem) await desfazerRegistro('pesagens', idPesagem);
-        if (anterior) await lida.marcarFeito(animal.id, anterior);
-        else await lida.desmarcarNaoRecebeu(animal.id);
-      },
+      desfazer: desfazerPassos([
+        ...passosDosRegistros(idPesagem),
+        () => (anterior ? lida.marcarFeito(animal.id, anterior) : lida.desmarcarNaoRecebeu(animal.id)),
+      ]),
     });
   };
+
+  const naoRecebe = (animal: Animal) => comTrava(() => marcarNaoRecebeu(animal));
 
   const textoPesagem = (p: { peso: number | null; escore: number | null }) =>
     p.peso != null ? `${fmt(p.peso)} kg` : `${t('v2.escore')} ${p.escore ?? ''}`;
 
-  /** "Junto" sem o remédio: grava só a pesagem digitada. */
-  const salvarSoPesagem = async (animal: Animal, pendente: PesagemPendente) => {
-    setFolha(null);
-    try {
-      const idPesagem = await registrarPesagem({ propriedadeId, bufaloId: animal.id, ...pendente, quando: new Date() });
-      if (desfechoSemRemedio(config.tipo) === 'feito') {
-        await registrar(animal, { idPesagem, peso: pendente.peso ?? undefined }, textoPesagem(pendente));
-      } else {
-        await naoRecebe(animal, idPesagem);
+  /**
+   * "Junto" sem o remédio: grava só a pesagem digitada. Gravar e marcar são passos separados:
+   * se a gravação falha, a folha fica aberta para tentar de novo; se só a marca falha, o aviso diz que ficou salvo.
+   */
+  const salvarSoPesagem = (animal: Animal, pendente: PesagemPendente) =>
+    comTrava(async () => {
+      let idPesagem: string;
+      try {
+        idPesagem = await registrarPesagem({ propriedadeId, bufaloId: animal.id, ...pendente, quando: new Date() });
+      } catch (err) {
+        console.error('LidaScreen: salvar só a pesagem', err);
+        ToastAndroid.show(t('v2.erroSalvar'), ToastAndroid.LONG);
+        return;
       }
-    } catch (err) {
-      console.error('LidaScreen: salvar só a pesagem', err);
-      ToastAndroid.show(t('v2.erroSalvar'), ToastAndroid.LONG);
-    }
-  };
+      if (desfechoSemRemedio(config.tipo) === 'feito') {
+        await marcarComBarra(animal, { idPesagem, peso: pendente.peso ?? undefined }, textoPesagem(pendente));
+      } else {
+        await marcarNaoRecebeu(animal, idPesagem);
+      }
+    });
 
   const encerrar = async () => {
     encerrando.current = true;
@@ -407,9 +462,7 @@ export const LidaScreen = () => {
                 : undefined
           }
           // Fechar com o peso do "junto" ainda não gravado pergunta antes de perder.
-          onFechar={() =>
-            setFolha(folha.pendente ? { tipo: 'soPesagem', animal: folha.animal, pendente: folha.pendente } : null)
-          }
+          onFechar={() => setFolha(aoFecharFolha(folha))}
         />
       )}
       {folha?.tipo === 'escolher' && (

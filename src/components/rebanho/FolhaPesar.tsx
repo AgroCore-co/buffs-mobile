@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +53,8 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
   const [extras, setExtras] = useState({ corPelagem: '', formatoChifre: '', porteCorporal: '' });
   const [confirmando, setConfirmando] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  // Trava de toque duplo: o estado só muda no próximo desenho, a ref muda na hora.
+  const trava = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const peso = useMemo(() => (comPeso ? validarPeso(pesoTxt, animal.ultimoPeso) : null), [comPeso, pesoTxt, animal.ultimoPeso]);
@@ -91,13 +93,14 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
   };
 
   const salvar = async (jaConfirmado: boolean) => {
-    if (salvando) return;
+    if (trava.current) return;
     const p = montar();
     if (!p) return;
     if (peso?.ok && peso.estranho && !jaConfirmado) {
       setConfirmando(true);
       return;
     }
+    trava.current = true;
     if (aoContinuar) {
       aoContinuar(p);
       return;
@@ -108,6 +111,7 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
       onSalvo?.({ idPesagem, peso: p.peso, escore: p.escore });
     } catch {
       setErro(t('v2.erroSalvar'));
+      trava.current = false;
       setSalvando(false);
     }
   };

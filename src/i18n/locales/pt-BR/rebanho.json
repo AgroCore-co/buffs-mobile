@@ -328,7 +328,9 @@
       "comPesagem": "com pesagem",
       "salvarSoPesagem": "Salvar só a pesagem?",
       "soPesagemTexto": "{{valor}} ainda não foi salvo. \"Voltar\" descarta o peso e o remédio.",
-      "simSalvarPesagem": "Sim, salvar só a pesagem"
+      "simSalvarPesagem": "Sim, salvar só a pesagem",
+      "erroDesfazer": "Não foi possível desfazer tudo. Confira a ficha do animal.",
+      "salvoSemMarcar": "Ficou salvo, mas não foi marcado na lida. Não salve de novo."
     }
   }
 }

@@ -328,7 +328,9 @@
       "comPesagem": "with weighing",
       "salvarSoPesagem": "Save only the weighing?",
       "soPesagemTexto": "{{valor}} is not saved yet. \"Go back\" discards the weight and the medicine.",
-      "simSalvarPesagem": "Yes, save only the weighing"
+      "simSalvarPesagem": "Yes, save only the weighing",
+      "erroDesfazer": "Could not undo everything. Check the animal's record.",
+      "salvoSemMarcar": "It was saved, but not marked in the session. Don't save it again."
     }
   }
 }

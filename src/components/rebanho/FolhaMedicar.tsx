@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import dayjs from 'dayjs';
@@ -55,6 +55,8 @@ export const FolhaMedicar: React.FC<Props> = ({
   const [retorno, setRetorno] = useState<string | null>(null);
   const [pickerAberto, setPickerAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  // Trava de toque duplo: o estado só muda no próximo desenho, a ref muda na hora.
+  const trava = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
 
   const escolher = (r: Remedio) => {
@@ -74,9 +76,10 @@ export const FolhaMedicar: React.FC<Props> = ({
   const lista = verTodos ? remedios : remedios.slice(0, TOP);
 
   const salvar = async () => {
-    if (salvando) return;
+    if (trava.current) return;
     if (!escolhido) return setErro(t('v2.erroRemedio'));
     if (!dose.ok) return setErro(t(dose.erro === 'vazio' ? 'v2.erroDose' : 'v2.erroDoseInvalida'));
+    trava.current = true;
     setSalvando(true);
     const quando = new Date();
     const medicacao = {
@@ -96,6 +99,7 @@ export const FolhaMedicar: React.FC<Props> = ({
       }
     } catch {
       setErro(t('v2.erroSalvar'));
+      trava.current = false;
       setSalvando(false);
     }
   };
