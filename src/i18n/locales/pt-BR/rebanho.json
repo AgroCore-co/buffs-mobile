@@ -303,7 +303,8 @@
       "pesagemSalva": "Pesagem salva",
       "remedioSalvo": "Remédio salvo",
       "reativado": "Reativado",
-      "erroReativar": "Não foi possível reativar"
+      "erroReativar": "Não foi possível reativar",
+      "erroDesfazer": "Não foi possível desfazer"
     },
     "lida": {
       "medicar": "Medicar",
@@ -315,6 +316,7 @@
       "pesarJunto": "Pesar junto?",
       "sim": "Sim",
       "continuar": "Continuar",
+      "jaAberta": "Já existe uma lida aberta. Continuando ela.",
       "verTodosN": "Ver todos os {{n}} remédios",
       "regraPorPeso": "{{q}} {{u}} a cada {{kg}} kg",
       "regraFixa": "{{q}} {{u}} por animal",

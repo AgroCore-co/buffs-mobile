@@ -303,7 +303,8 @@
       "pesagemSalva": "Weighing saved",
       "remedioSalvo": "Medicine saved",
       "reativado": "Reactivated",
-      "erroReativar": "Could not reactivate"
+      "erroReativar": "Could not reactivate",
+      "erroDesfazer": "Could not undo"
     },
     "lida": {
       "medicar": "Treat",
@@ -315,6 +316,7 @@
       "pesarJunto": "Weigh as well?",
       "sim": "Yes",
       "continuar": "Continue",
+      "jaAberta": "A session is already open. Continuing it.",
       "verTodosN": "See all {{n}} medicines",
       "regraPorPeso": "{{q}} {{u}} per {{kg}} kg",
       "regraFixa": "{{q}} {{u}} per animal",

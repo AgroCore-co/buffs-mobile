@@ -84,11 +84,26 @@ export const TopoFicha: React.FC<Props> = ({ ficha, agora, compacto, onPesar, on
       </View>
 
       <View style={styles.botoes}>
-        <TouchableOpacity style={styles.botao} onPress={onPesar} activeOpacity={0.7} accessibilityRole="button">
+        {/* Animal inativo não recebe pesagem nem remédio: só reativar. */}
+        <TouchableOpacity
+          style={[styles.botao, !animal.ativo && styles.botaoOff]}
+          onPress={onPesar}
+          disabled={!animal.ativo}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !animal.ativo }}
+        >
           <IconeBalanca tamanho={26} cor={colors.text.accent} />
           <Text style={styles.botaoTxt}>{t('v2.acoes.pesar')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.botao} onPress={onMedicar} activeOpacity={0.7} accessibilityRole="button">
+        <TouchableOpacity
+          style={[styles.botao, !animal.ativo && styles.botaoOff]}
+          onPress={onMedicar}
+          disabled={!animal.ativo}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !animal.ativo }}
+        >
           <IconeSeringa tamanho={26} cor={colors.text.accent} />
           <Text style={styles.botaoTxt}>{t('v2.acoes.medicar')}</Text>
         </TouchableOpacity>
@@ -138,6 +153,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 4,
   },
+  botaoOff: { opacity: 0.5 },
   botaoTxt: { fontSize: 14, fontWeight: '800', color: colors.text.accent },
   secao: { fontSize: 13, fontWeight: '800', color: colors.text.muted, letterSpacing: 0.4, marginTop: 20, marginBottom: 4 },
   linha: {

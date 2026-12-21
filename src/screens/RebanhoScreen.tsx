@@ -112,6 +112,7 @@ export const RebanhoScreen = () => {
       await iniciarLida(propriedadeId, { ...config, selecao }, new Date());
     } catch (err) {
       if (!(err instanceof Error && err.message === 'lida_aberta')) throw err;
+      ToastAndroid.show(t('v2.lida.jaAberta'), ToastAndroid.LONG);
     }
     setEmQuem(null);
     navigation.navigate('Lida', { tipo: config.tipo });

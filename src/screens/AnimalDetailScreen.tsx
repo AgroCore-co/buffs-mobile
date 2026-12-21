@@ -110,6 +110,7 @@ export const AnimalDetailScreen = () => {
       else await desfazerRegistro(b.entidade, b.idRegistro);
     } catch (err) {
       console.error("Erro ao desfazer:", err);
+      ToastAndroid.show(tr("v2.ficha.erroDesfazer"), ToastAndroid.LONG);
     }
     carregarFicha();
     fetchData();
@@ -215,7 +216,7 @@ export const AnimalDetailScreen = () => {
     setRefreshing(true);
     setPageZootec(1);
     setPageSanit(1);
-    await fetchData(1, 1);
+    await Promise.all([fetchData(1, 1), carregarFicha()]);
     setRefreshing(false);
   };
 
