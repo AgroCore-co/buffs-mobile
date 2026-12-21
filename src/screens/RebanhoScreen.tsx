@@ -38,6 +38,7 @@ type RootStackParamList = {
   MainTab: undefined;
   AnimalDetail: { id: string };
   Lida: { tipo: TipoLida } | undefined;
+  Retornos: undefined;
 };
 
 const ESPERA_BUSCA_MS = 300;
@@ -100,9 +101,6 @@ export const RebanhoScreen = () => {
 
   const abrirAnimal = (id: string) => navigation.navigate('AnimalDetail', { id });
 
-  // TODO(tarefa 11): ligar 'Retornos'. A rota ainda não existe.
-  const semTela = () => undefined;
-
   // PESAGEM/SANITÁRIO: com lida aberta, continua; senão monta uma nova (o que fazer → em quem).
   const comecarLida = (tipo: TipoLida) => {
     if (lidaEmCurso) navigation.navigate('Lida', undefined);
@@ -153,7 +151,7 @@ export const RebanhoScreen = () => {
         retornos={retornos}
         onPesagem={() => comecarLida('pesagem')}
         onSanitario={() => comecarLida('sanitario')}
-        onRetornos={semTela}
+        onRetornos={() => navigation.navigate('Retornos')}
       />
       {lidaEmCurso && (
         <TouchableOpacity style={styles.continuar} onPress={() => navigation.navigate('Lida', undefined)} accessibilityRole="button">

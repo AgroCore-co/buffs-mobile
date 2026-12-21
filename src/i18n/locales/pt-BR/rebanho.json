@@ -183,7 +183,14 @@
     "retornos": {
       "atrasados": "Atrasados",
       "hoje": "Hoje",
-      "proximos": "Próximos dias"
+      "proximos": "Próximos dias",
+      "titulo": "Retornos",
+      "proximosN": "Próximos dias · {{n}}",
+      "vazio": "Nenhum retorno por fazer",
+      "primeiraVez": "Da primeira vez",
+      "cumprido": "Retorno cumprido",
+      "curouFeito": "Marcado como curou",
+      "erroCarregar": "Não foi possível carregar os retornos."
     },
     "acoes": {
       "pesar": "Pesar",
@@ -198,6 +205,7 @@
     "lerTagNfc": "Ler tag (NFC)",
     "novoAnimal": "Novo animal",
     "precisaVoltar": "Precisa voltar?",
+    "precisaVoltarDeNovo": "Precisa voltar de novo?",
     "nao": "Não",
     "trocarRemedio": "Trocar remédio só para este",
     "verTodos": "Ver todos",

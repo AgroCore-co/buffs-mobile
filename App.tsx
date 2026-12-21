@@ -40,6 +40,7 @@ import { NfcScannerScreen } from './src/screens/NfcScannerScreen';
 import BuffaloLoader from './src/components/BufaloLoader';
 import { GrupoDetailScreen } from './src/screens/GrupoDetailScreen';
 import { LidaScreen } from './src/screens/LidaScreen';
+import { RetornosScreen } from './src/screens/RetornosScreen';
 
 
 export type RootStackParamList = {
@@ -52,6 +53,7 @@ export type RootStackParamList = {
   Notificacoes: undefined;
   GrupoDetailScreen: { grupoId: string; nomeGrupo: string; color: string };
   Lida: { tipo: 'pesagem' | 'sanitario' } | undefined;
+  Retornos: undefined;
 };
 
 const Tab = createBottomTabNavigator();
@@ -191,6 +193,7 @@ function AppContent() {
           <Stack.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
           <Stack.Screen name="GrupoDetailScreen" component={GrupoDetailScreen} />
           <Stack.Screen name="Lida" component={LidaScreen} />
+          <Stack.Screen name="Retornos" component={RetornosScreen} />
         </>
       )}
     </Stack.Navigator>

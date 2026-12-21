@@ -183,7 +183,14 @@
     "retornos": {
       "atrasados": "Overdue",
       "hoje": "Today",
-      "proximos": "Coming days"
+      "proximos": "Coming days",
+      "titulo": "Returns",
+      "proximosN": "Coming days · {{n}}",
+      "vazio": "No returns to do",
+      "primeiraVez": "From the first time",
+      "cumprido": "Return done",
+      "curouFeito": "Marked as cured",
+      "erroCarregar": "Could not load the returns."
     },
     "acoes": {
       "pesar": "Weigh",
@@ -198,6 +205,7 @@
     "lerTagNfc": "Read tag (NFC)",
     "novoAnimal": "New animal",
     "precisaVoltar": "Needs to come back?",
+    "precisaVoltarDeNovo": "Needs to come back again?",
     "nao": "No",
     "trocarRemedio": "Change medicine for this one only",
     "verTodos": "See all",
