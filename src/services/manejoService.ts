@@ -71,16 +71,21 @@ async function inserirMedicacao(p: NovaMedicacao): Promise<string> {
   return r.id;
 }
 
-/** Fecha o retorno de um registro antigo: coluna + _raw locais e PATCH só com necessita_retorno. */
-async function zerarRetorno(idRegistro: string): Promise<void> {
+/** Grava necessitaRetorno local (coluna + _raw) e bumpa updatedAt. */
+async function gravarRetornoLocal(idRegistro: string, necessita: boolean): Promise<void> {
   const atual = await queryFirst<{ _raw: string }>('SELECT _raw FROM eventos_sanitarios WHERE id = ?', [idRegistro]);
   if (!atual) throw new Error(`Registro sanitário ${idRegistro} não encontrado`);
   const now = new Date().toISOString();
-  const raw = { ...JSON.parse(atual._raw), necessita_retorno: false, necessitaRetorno: false, updatedAt: now };
+  const raw = { ...JSON.parse(atual._raw), necessita_retorno: necessita, necessitaRetorno: necessita, updatedAt: now };
   await execute(
-    'UPDATE eventos_sanitarios SET necessitaRetorno = 0, _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?',
-    [JSON.stringify(raw), now, idRegistro],
+    'UPDATE eventos_sanitarios SET necessitaRetorno = ?, _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?',
+    [necessita ? 1 : 0, JSON.stringify(raw), now, idRegistro],
   );
+}
+
+/** Fecha o retorno de um registro antigo: local e PATCH só com necessita_retorno. */
+async function zerarRetorno(idRegistro: string): Promise<void> {
+  await gravarRetornoLocal(idRegistro, false);
   await enqueue('eventos_sanitarios', 'UPDATE', { id: idRegistro, necessita_retorno: false });
 }
 
@@ -108,6 +113,26 @@ export const cumprirRetorno = (p: { idRegistroAntigo: string; nova: NovaMedicaca
 
 /** "Curou": fecha o retorno sem novo registro. */
 export const encerrarRetorno = (idRegistro: string): Promise<void> => emTransacao(() => zerarRetorno(idRegistro));
+
+/**
+ * Desfaz "Aplicado"/"Curou": o UPDATE que fechou o retorno ainda na fila (não SENDING) → sai da fila;
+ * já enviado → PATCH necessita_retorno true. Volta necessitaRetorno=1 local nos dois casos.
+ */
+export const reabrirRetorno = (idRegistroAntigo: string): Promise<void> =>
+  emTransacao(async () => {
+    // O payload guardado é o corpo do PATCH; o de fechar retorno é exatamente este (ver zerarRetorno).
+    const removidas = await queryAll<{ id: string }>(
+      `DELETE FROM pending_operations
+       WHERE recordId = ? AND entity = 'eventos_sanitarios' AND operation = 'UPDATE'
+         AND payload = ? AND status <> 'SENDING'
+       RETURNING id`,
+      [idRegistroAntigo, JSON.stringify({ necessita_retorno: false })],
+    );
+    await gravarRetornoLocal(idRegistroAntigo, true);
+    if (removidas.length === 0) {
+      await enqueue('eventos_sanitarios', 'UPDATE', { id: idRegistroAntigo, necessita_retorno: true });
+    }
+  });
 
 /** Mesmo padrão de apagarOrdenha: CREATE ainda na fila → some de tudo; já enviado → deletedAt + DELETE. */
 export const desfazerRegistro = (entidade: 'pesagens' | 'eventos_sanitarios', id: string): Promise<void> =>

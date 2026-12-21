@@ -12,7 +12,9 @@ import {
   registrarJunto,
   registrarMedicacao,
   registrarPesagem,
+  reabrirRetorno,
 } from '../manejoService';
+import { listarRetornos } from '../rebanhoService';
 
 const P = 'p1';
 const B = 'b1';
@@ -196,6 +198,63 @@ describe('retorno', () => {
     const [op] = await ops();
     expect(op).toMatchObject({ entity: 'eventos_sanitarios', operation: 'UPDATE', recordId: idAntigo });
     expect(corpo(op)).toEqual({ necessita_retorno: false });
+  });
+});
+
+describe('reabrirRetorno', () => {
+  // dtRetorno '2026-12-27' fica dentro dos próximos 7 dias de "hoje" (20/12)
+  const hoje = new Date('2026-12-20T10:00:00-03:00');
+  const fechado = async () => {
+    const id = await registrarMedicacao(medicacaoBase);
+    await simularEnvio();
+    await encerrarRetorno(id);
+    return id;
+  };
+  const coluna = async (id: string) => {
+    const r = await queryFirst<any>('SELECT necessitaRetorno, _raw, updatedAt FROM eventos_sanitarios WHERE id = ?', [id]);
+    return { col: r.necessitaRetorno, raw: JSON.parse(r._raw).necessita_retorno, updatedAt: r.updatedAt };
+  };
+
+  it('antes do envio: tira o UPDATE da fila e volta necessitaRetorno 1', async () => {
+    const id = await fechado();
+    expect(await listarRetornos(P, hoje)).toEqual([]);
+    const antes = await coluna(id);
+    await new Promise((r) => setTimeout(r, 5));
+    await reabrirRetorno(id);
+    const depois = await coluna(id);
+    expect(depois).toMatchObject({ col: 1, raw: true });
+    expect(depois.updatedAt > antes.updatedAt).toBe(true);
+    expect(await ops()).toEqual([]);
+    expect((await listarRetornos(P, hoje)).map((r) => r.idRegistro)).toEqual([id]);
+  });
+
+  it('depois do envio: enfileira UPDATE com necessita_retorno true', async () => {
+    const id = await fechado();
+    await simularEnvio();
+    await reabrirRetorno(id);
+    expect(await coluna(id)).toMatchObject({ col: 1, raw: true });
+    const [op] = await ops();
+    expect(op).toMatchObject({ entity: 'eventos_sanitarios', operation: 'UPDATE', method: 'PATCH', endpoint: `/dados-sanitarios/${id}`, recordId: id });
+    expect(corpo(op)).toEqual({ necessita_retorno: true });
+    expect((await listarRetornos(P, hoje)).map((r) => r.idRegistro)).toEqual([id]);
+  });
+
+  it('UPDATE em envio (SENDING): mantém e enfileira UPDATE true', async () => {
+    const id = await fechado();
+    await execute("UPDATE pending_operations SET status = 'SENDING'");
+    await reabrirRetorno(id);
+    expect((await ops()).map((o) => [o.status, corpo(o).necessita_retorno])).toEqual([['SENDING', false], ['PENDING', true]]);
+  });
+
+  it('desfazer do cumprirRetorno: desfazerRegistro(novo) + reabrirRetorno(antigo) deixa a fila vazia', async () => {
+    const idAntigo = await registrarMedicacao(medicacaoBase);
+    await simularEnvio();
+    const idNovo = await cumprirRetorno({ idRegistroAntigo: idAntigo, nova: { ...medicacaoBase, dtRetorno: null } });
+    await desfazerRegistro('eventos_sanitarios', idNovo);
+    await reabrirRetorno(idAntigo);
+    expect(await ops()).toEqual([]);
+    expect(await queryAll('SELECT id FROM eventos_sanitarios')).toEqual([{ id: idAntigo }]);
+    expect((await listarRetornos(P, hoje)).map((r) => r.idRegistro)).toEqual([idAntigo]);
   });
 });
 
