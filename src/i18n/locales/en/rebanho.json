@@ -130,5 +130,66 @@
       "success": "Information updated successfully!",
       "saveError": "Could not save the changes."
     }
+  },
+  "v2": {
+    "titulo": "Herd",
+    "busca": "Tag or name",
+    "ler": "Scan",
+    "qualTag": "Which tag?",
+    "ouLeitor": "or hold the reader near",
+    "faltam": "{{n}} of {{total}} left",
+    "aplicado": "Applied {{valor}}",
+    "naoVaiReceber": "This one won't get it now",
+    "salvarPesagem": "Save {{peso}} kg · score {{escore}}",
+    "curou": "No longer needed (healed)",
+    "leitorIndisponivel": "Reader unavailable: type the tag",
+    "pesagemAntiga": "Weighed {{dias}} days ago",
+    "semPesagem": "Not weighed",
+    "fimDaLista": "End of list",
+    "continuarLida": "Continue session",
+    "encerrarLida": "End session",
+    "verQuemFalta": "See who's left",
+    "naoAchei": "Tag not found",
+    "foraDaLista": "This animal is not on the list",
+    "desfazer": "Undo",
+    "salvo": "Saved",
+    "ultimoDeCada": "Latest of each",
+    "historicoCompleto": "Full history",
+    "botoes": {
+      "pesagem": "WEIGHING",
+      "sanitario": "HEALTH",
+      "retornos": "FOLLOW-UPS"
+    },
+    "baixa": {
+      "titulo": "Remove {{em}} from the herd?",
+      "motivos": {
+        "Morte": "Died",
+        "Venda": "Sold",
+        "Abate": "Slaughtered",
+        "Descarte": "Culled"
+      },
+      "sim": "Yes, remove"
+    },
+    "novo": {
+      "nasceu": "Born here",
+      "comprado": "Purchased"
+    },
+    "avisos": {
+      "prenha": "Pregnant",
+      "lactacao": "Lactating",
+      "tratamento": "Under treatment",
+      "inativo": "Inactive"
+    },
+    "retornos": {
+      "atrasados": "Overdue",
+      "hoje": "Today",
+      "proximos": "Coming days"
+    },
+    "acoes": {
+      "pesar": "Weigh",
+      "medicar": "Medicate",
+      "darBaixa": "Remove",
+      "reativar": "Reactivate"
+    }
   }
 }

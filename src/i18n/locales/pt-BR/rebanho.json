@@ -130,5 +130,66 @@
       "success": "Informações atualizadas com sucesso!",
       "saveError": "Não foi possível salvar as alterações."
     }
+  },
+  "v2": {
+    "titulo": "Rebanho",
+    "busca": "Tag ou nome",
+    "ler": "Ler",
+    "qualTag": "Qual tag?",
+    "ouLeitor": "ou encoste o leitor",
+    "faltam": "Faltam {{n}} de {{total}}",
+    "aplicado": "Aplicado {{valor}}",
+    "naoVaiReceber": "Este não vai receber agora",
+    "salvarPesagem": "Salvar {{peso}} kg · escore {{escore}}",
+    "curou": "Não precisa mais (curou)",
+    "leitorIndisponivel": "Leitor indisponível: digite a tag",
+    "pesagemAntiga": "Pesagem de {{dias}} dias atrás",
+    "semPesagem": "Sem pesagem",
+    "fimDaLista": "Fim da lista",
+    "continuarLida": "Continuar lida",
+    "encerrarLida": "Encerrar lida",
+    "verQuemFalta": "Ver quem falta",
+    "naoAchei": "Não achei esta tag",
+    "foraDaLista": "Este animal não está na lista",
+    "desfazer": "Desfazer",
+    "salvo": "Salvo",
+    "ultimoDeCada": "Último de cada",
+    "historicoCompleto": "Histórico completo",
+    "botoes": {
+      "pesagem": "PESAGEM",
+      "sanitario": "SANITÁRIO",
+      "retornos": "RETORNOS"
+    },
+    "baixa": {
+      "titulo": "Dar baixa {{em}}?",
+      "motivos": {
+        "Morte": "Morreu",
+        "Venda": "Vendida",
+        "Abate": "Abate",
+        "Descarte": "Descarte"
+      },
+      "sim": "Sim, dar baixa"
+    },
+    "novo": {
+      "nasceu": "Nasceu aqui",
+      "comprado": "Comprado"
+    },
+    "avisos": {
+      "prenha": "Prenha",
+      "lactacao": "Em lactação",
+      "tratamento": "Em tratamento",
+      "inativo": "Inativo"
+    },
+    "retornos": {
+      "atrasados": "Atrasados",
+      "hoje": "Hoje",
+      "proximos": "Próximos dias"
+    },
+    "acoes": {
+      "pesar": "Pesar",
+      "medicar": "Medicar",
+      "darBaixa": "Dar baixa",
+      "reativar": "Reativar"
+    }
   }
 }
