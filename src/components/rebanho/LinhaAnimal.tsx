@@ -5,15 +5,23 @@ import { colors } from '../../styles/colors';
 import { diaLocal } from '../../utils/lactacaoRegras';
 import type { LinhaAnimal as Animal } from '../../services/rebanhoService';
 import { EtiquetaBrinco } from '../lactacao/EtiquetaBrinco';
+import type { Situacao } from '../../services/ordenhaListaService';
 
-type Props = { animal: Animal; onPress: () => void };
+type Props = {
+  animal: Animal;
+  onPress: () => void;
+  /** Cor da borda da etiqueta (na lida: feita/falta). */
+  situacao?: Situacao | 'neutra';
+  /** Texto curto à direita (ex.: "3,6 ml" ou "Inativo"). */
+  fim?: string;
+};
 
 const dataCurta = (valor: string): string => {
   const [, m, d] = diaLocal(valor).split('-');
   return `${d}/${m}`;
 };
 
-export const LinhaAnimal: React.FC<Props> = ({ animal, onPress }) => {
+export const LinhaAnimal: React.FC<Props> = ({ animal, onPress, situacao = 'neutra', fim }) => {
   const { t } = useTranslation('rebanho');
   const nome = animal.nome?.trim() || animal.brinco;
   const categoria = animal.maturidade
@@ -29,11 +37,12 @@ export const LinhaAnimal: React.FC<Props> = ({ animal, onPress }) => {
 
   return (
     <TouchableOpacity style={styles.linha} onPress={onPress} activeOpacity={0.6} accessibilityRole="button">
-      <EtiquetaBrinco brinco={animal.brinco} situacao="neutra" />
+      <EtiquetaBrinco brinco={animal.brinco} situacao={situacao} />
       <View style={styles.meio}>
         <Text style={styles.nome} numberOfLines={1}>{nome}</Text>
         <Text style={styles.abaixo} numberOfLines={1}>{abaixo}</Text>
       </View>
+      {fim ? <Text style={styles.fim} numberOfLines={1}>{fim}</Text> : null}
     </TouchableOpacity>
   );
 };
@@ -52,4 +61,5 @@ const styles = StyleSheet.create({
   meio: { flex: 1, minWidth: 0 },
   nome: { fontSize: 17, fontWeight: '700', color: colors.text.accent },
   abaixo: { fontSize: 14, color: colors.text.muted, marginTop: 2 },
+  fim: { fontSize: 15, fontWeight: '800', color: colors.text.accent, maxWidth: '40%' },
 });

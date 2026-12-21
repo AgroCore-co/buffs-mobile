@@ -5,6 +5,7 @@ jest.mock('../../lib/apiClient', () => ({ apiFetch: jest.fn() }));
 import { execute } from '../../database/db';
 import { resetarBanco } from '../../test-utils/sqliteDb';
 import {
+  animaisPorIds,
   buscarPorTag,
   contarRetornosHoje,
   getAvisos,
@@ -12,6 +13,7 @@ import {
   listarRebanho,
   listarRemedios,
   listarRetornos,
+  prefixoDaFazenda,
 } from '../rebanhoService';
 
 const P = 'p1';
@@ -102,6 +104,26 @@ describe('buscarPorTag', () => {
     expect(r.map(i => i.id).sort()).toEqual(['b1', 'b2']);
     expect((await buscarPorTag(P, '985000111')).map(i => i.id)).toEqual(['b3']);
     expect(await buscarPorTag(P, '106')).toEqual([]);
+  });
+});
+
+describe('prefixoDaFazenda e animaisPorIds', () => {
+  it('prefixo mais comum só das tags ativas', async () => {
+    await bufalo('b1', 'IZ-104');
+    await bufalo('b2', 'IZ-105');
+    await bufalo('b3', 'B-1', null, { status: 0 });
+    await bufalo('b4', 'B-2', null, { status: 0 });
+    await bufalo('b5', 'B-3', null, { status: 0 });
+    expect(await prefixoDaFazenda(P)).toBe('IZ');
+  });
+
+  it('carrega as linhas pedidas, inclusive inativas, e ignora ids vazios', async () => {
+    await bufalo('b1', 'IZ-104', 'Estrela');
+    await bufalo('b2', 'IZ-105', null, { status: 0 });
+    await bufalo('b3', 'IZ-106');
+    const r = await animaisPorIds(['b2', 'b1']);
+    expect(r.map(a => [a.id, a.ativo])).toEqual([['b1', true], ['b2', false]]);
+    expect(await animaisPorIds([])).toEqual([]);
   });
 });
 

@@ -153,6 +153,25 @@ export const buscarPorTag = async (propriedadeId: string, digitado: string): Pro
   return rows.map(paraLinha);
 };
 
+/** Prefixo mais comum das tags ativas da fazenda (o que a lida completa sozinha). */
+export const prefixoDaFazenda = async (propriedadeId: string): Promise<string> => {
+  const rows = await queryAll<{ brinco: string | null }>(
+    `SELECT brinco FROM bufalos WHERE propriedadeId = ? AND deletedAt IS NULL AND IFNULL(status, 1) <> 0`,
+    [propriedadeId],
+  );
+  return prefixoMaisComum(rows.map(r => r.brinco ?? '').filter(Boolean));
+};
+
+/** Linhas dos animais pedidos (ativos ou não), ordenadas por brinco. */
+export const animaisPorIds = async (ids: string[]): Promise<LinhaAnimal[]> => {
+  if (ids.length === 0) return [];
+  const rows = await queryAll<any>(
+    `SELECT ${COLUNAS_ANIMAL} FROM bufalos b WHERE b.id IN (${ids.map(() => '?').join(',')}) ORDER BY b.brinco ASC`,
+    ids,
+  );
+  return rows.map(paraLinha);
+};
+
 export const getAvisos = async (bufaloId: string, agora: Date): Promise<Aviso[]> => {
   const avisos: Aviso[] = [];
   const b = await queryFirst<{ status: number | null }>('SELECT status FROM bufalos WHERE id = ?', [bufaloId]);

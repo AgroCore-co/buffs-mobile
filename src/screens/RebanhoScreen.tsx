@@ -28,10 +28,16 @@ import { BotaoMais } from '../components/lactacao/BotaoMais';
 import { BotoesManejo } from '../components/rebanho/BotoesManejo';
 import { CampoBuscaTag } from '../components/rebanho/CampoBuscaTag';
 import { LinhaAnimal } from '../components/rebanho/LinhaAnimal';
+import { FolhaNovaLida, type ConfigSemSelecao } from '../components/rebanho/FolhaNovaLida';
+import { FolhaEmQuem } from '../components/rebanho/FolhaEmQuem';
+import { tituloLida } from '../components/rebanho/textosLida';
+import { useGrupos } from '../hooks/useGrupos';
+import { faltam, iniciarLida, lidaAberta, type EstadoLida, type TipoLida } from '../services/lidaService';
 
 type RootStackParamList = {
   MainTab: undefined;
   AnimalDetail: { id: string };
+  Lida: { tipo: TipoLida } | undefined;
 };
 
 const ESPERA_BUSCA_MS = 300;
@@ -50,6 +56,10 @@ export const RebanhoScreen = () => {
   const [showFiltro, setShowFiltro] = useState(false);
   const [novoAberto, setNovoAberto] = useState(false);
   const [atualizando, setAtualizando] = useState(false);
+  const [lidaEmCurso, setLidaEmCurso] = useState<EstadoLida | null>(null);
+  const [novaLida, setNovaLida] = useState<TipoLida | null>(null);
+  const [emQuem, setEmQuem] = useState<ConfigSemSelecao | null>(null);
+  const { grupos } = useGrupos(propriedadeId || null);
 
   const { itens, total, retornos, carregandoMais, fim, carregou, carregarMais, recarregar } =
     useListaRebanho(propriedadeId, filtros, busca);
@@ -71,6 +81,11 @@ export const RebanhoScreen = () => {
   useFocusEffect(
     useCallback(() => {
       recarregarRef.current();
+      if (propriedadeId) {
+        lidaAberta(propriedadeId)
+          .then(setLidaEmCurso)
+          .catch(err => console.error('RebanhoScreen: lida aberta', err));
+      }
     }, [propriedadeId]),
   );
 
@@ -85,8 +100,26 @@ export const RebanhoScreen = () => {
 
   const abrirAnimal = (id: string) => navigation.navigate('AnimalDetail', { id });
 
-  // TODO(tarefas 10 e 11): ligar a Lida ('Lida' com { tipo }) e 'Retornos'. As rotas ainda não existem.
+  // TODO(tarefa 11): ligar 'Retornos'. A rota ainda não existe.
   const semTela = () => undefined;
+
+  // PESAGEM/SANITÁRIO: com lida aberta, continua; senão monta uma nova (o que fazer → em quem).
+  const comecarLida = (tipo: TipoLida) => {
+    if (lidaEmCurso) navigation.navigate('Lida', undefined);
+    else setNovaLida(tipo);
+  };
+
+  const iniciar = async (config: ConfigSemSelecao, selecao: EstadoLida['config']['selecao']) => {
+    try {
+      await iniciarLida(propriedadeId, { ...config, selecao }, new Date());
+    } catch (err) {
+      if (!(err instanceof Error && err.message === 'lida_aberta')) throw err;
+    }
+    setEmQuem(null);
+    navigation.navigate('Lida', { tipo: config.tipo });
+  };
+
+  const nomesLotes = Object.fromEntries(grupos.map(g => [g.id, g.nome]));
 
   const lerTag = async () => {
     const tag = await scan();
@@ -116,7 +149,23 @@ export const RebanhoScreen = () => {
 
   const cabecalho = (
     <View>
-      <BotoesManejo retornos={retornos} onPesagem={semTela} onSanitario={semTela} onRetornos={semTela} />
+      <BotoesManejo
+        retornos={retornos}
+        onPesagem={() => comecarLida('pesagem')}
+        onSanitario={() => comecarLida('sanitario')}
+        onRetornos={semTela}
+      />
+      {lidaEmCurso && (
+        <TouchableOpacity style={styles.continuar} onPress={() => navigation.navigate('Lida', undefined)} accessibilityRole="button">
+          <Text style={styles.continuarTitulo}>{t('v2.continuarLida')} ›</Text>
+          <Text style={styles.continuarSub} numberOfLines={1}>
+            {tituloLida(t, lidaEmCurso.config, nomesLotes)}
+            {lidaEmCurso.config.selecao.modo === 'lista'
+              ? ` · ${t('v2.faltam', { n: faltam(lidaEmCurso).length, total: lidaEmCurso.ids.length })}`
+              : ''}
+          </Text>
+        </TouchableOpacity>
+      )}
       <View style={styles.espaco} />
       <CampoBuscaTag valor={textoBusca} onMudar={setTextoBusca} onLer={lerTag} />
       <Text style={styles.secao}>
@@ -173,6 +222,26 @@ export const RebanhoScreen = () => {
         <CadastrarBufaloForm onClose={() => setNovoAberto(false)} onSuccess={() => recarregar()} />
       )}
 
+      {novaLida && (
+        <FolhaNovaLida
+          tipo={novaLida}
+          propriedadeId={propriedadeId}
+          onContinuar={c => { setNovaLida(null); setEmQuem(c); }}
+          onFechar={() => setNovaLida(null)}
+        />
+      )}
+
+      {emQuem && (
+        <FolhaEmQuem
+          titulo={t('v2.lida.emQuem', {
+            oque: emQuem.sanitario?.remedio ?? t(emQuem.tipo === 'sanitario' ? 'v2.lida.medicar' : 'v2.lida.pesar'),
+          })}
+          propriedadeId={propriedadeId}
+          onComecar={selecao => iniciar(emQuem, selecao)}
+          onFechar={() => setEmQuem(null)}
+        />
+      )}
+
       {showFiltro && (
         <FiltroRebanho
           filtros={filtros as any}
@@ -202,6 +271,19 @@ const styles = StyleSheet.create({
   lista: { flex: 1 },
   listaConteudo: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 110 },
   espaco: { height: 8 },
+  continuar: {
+    minHeight: 56,
+    justifyContent: 'center',
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.situacao.feita,
+    backgroundColor: colors.white,
+  },
+  continuarTitulo: { fontSize: 16, fontWeight: '800', color: colors.text.accent },
+  continuarSub: { fontSize: 14, color: colors.text.muted, marginTop: 2 },
   secao: {
     fontSize: 13,
     fontWeight: '700',

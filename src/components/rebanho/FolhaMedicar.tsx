@@ -26,6 +26,8 @@ type Props = {
   /** Peso para a conta da dose: último peso, ou o digitado no fluxo "medicar junto". */
   pesoAgora: number | null;
   avisos?: Aviso[];
+  /** Aviso da lida acima da folha (ex.: "Já registrado nesta lida", "Não está na lista"). */
+  nota?: string;
   /** Fluxo "medicar junto": a pesagem ainda não gravada; grava as duas com registrarJunto. */
   pesagemPendente?: PesagemPendente;
   onSalvo: (r: { idMedicacao: string; dose: number; idPesagem?: string }) => void;
@@ -39,7 +41,7 @@ const fmt = (n: number) => String(n).replace('.', ',');
 
 /** Medicação de um animal: conta da dose à vista, número já preenchido, "Precisa voltar?". */
 export const FolhaMedicar: React.FC<Props> = ({
-  animal, propriedadeId, remedio, remedios, pesoAgora, avisos, pesagemPendente, onSalvo, onNaoRecebe, onFechar,
+  animal, propriedadeId, remedio, remedios, pesoAgora, avisos, nota, pesagemPendente, onSalvo, onNaoRecebe, onFechar,
 }) => {
   const { t } = useTranslation('rebanho');
   const [escolhido, setEscolhido] = useState<Remedio | null>(remedio);
@@ -108,6 +110,7 @@ export const FolhaMedicar: React.FC<Props> = ({
         </View>
       </View>
       {avisos ? <AvisosAnimal avisos={avisos} /> : null}
+      {nota ? <Text style={styles.nota}>{nota}</Text> : null}
 
       {trocando ? (
         <View>
@@ -177,6 +180,7 @@ export const FolhaMedicar: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
+  nota: { fontSize: 14, fontWeight: '700', color: colors.status.warningText, marginBottom: 8 },
   rotulo: { fontSize: 15, color: colors.text.muted, marginTop: 6, marginBottom: 6 },
   opcao: {
     minHeight: 52,

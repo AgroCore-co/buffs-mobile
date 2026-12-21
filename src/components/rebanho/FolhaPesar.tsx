@@ -27,6 +27,8 @@ type Props = {
   animal: LinhaAnimal;
   propriedadeId: string;
   avisos?: Aviso[];
+  /** Aviso da lida acima da folha (ex.: "Já registrado nesta lida", "Não está na lista"). */
+  nota?: string;
   config: { anotar: AnotarPesagem; tipoPesagem: string };
   /** Grava a pesagem sozinha e avisa. Não é chamado quando `aoContinuar` está presente. */
   onSalvo?: (r: { idPesagem: string; peso: number | null; escore: number | null }) => void;
@@ -41,7 +43,7 @@ type Props = {
 const ESCORES = [1, 2, 3, 4, 5];
 
 /** Pesagem de um animal: peso grande, diferença da última, escore 1-5 e extras opcionais. */
-export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, config, onSalvo, aoContinuar, onFechar }) => {
+export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, nota, config, onSalvo, aoContinuar, onFechar }) => {
   const { t } = useTranslation('rebanho');
   const comPeso = config.anotar !== 'escore';
   const comEscore = config.anotar !== 'peso';
@@ -119,6 +121,7 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, con
         </View>
       </View>
       {avisos ? <AvisosAnimal avisos={avisos} /> : null}
+      {nota ? <Text style={styles.nota}>{nota}</Text> : null}
 
       {comPeso && (
         <>
@@ -184,6 +187,7 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, con
 };
 
 const styles = StyleSheet.create({
+  nota: { fontSize: 14, fontWeight: '700', color: colors.status.warningText, marginBottom: 8 },
   dif: { textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.text.muted, marginTop: 4, marginBottom: 8 },
   bloco: { marginTop: 6, marginBottom: 6 },
   rotulo: { fontSize: 15, color: colors.text.muted, marginBottom: 6 },

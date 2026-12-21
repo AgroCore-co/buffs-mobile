@@ -42,7 +42,8 @@ export type EstadoLida = {
 
 const DIAS_POR_MES = 30.4375;
 
-const fotografarIds = async (propriedadeId: string, selecao: SelecaoLida, agora: Date): Promise<string[]> => {
+/** Ids que a seleção pega agora (a lida guarda esta foto ao começar). */
+export const idsDaSelecao = async (propriedadeId: string, selecao: SelecaoLida, agora: Date): Promise<string[]> => {
   if (selecao.modo === 'curral') return [];
   const cond = ['b.propriedadeId = ?', 'b.deletedAt IS NULL', 'IFNULL(b.status, 1) <> 0'];
   const params: any[] = [propriedadeId];
@@ -83,6 +84,17 @@ const fotografarIds = async (propriedadeId: string, selecao: SelecaoLida, agora:
   return ids;
 };
 
+/** Animais ativos por lote (idGrupo), para a escolha "Um lote". */
+export const contarPorLote = async (propriedadeId: string): Promise<Record<string, number>> => {
+  const rows = await queryAll<{ idGrupo: string; n: number }>(
+    `SELECT idGrupo, COUNT(*) AS n FROM bufalos
+     WHERE propriedadeId = ? AND deletedAt IS NULL AND IFNULL(status, 1) <> 0 AND idGrupo IS NOT NULL
+     GROUP BY idGrupo`,
+    [propriedadeId],
+  );
+  return Object.fromEntries(rows.map(r => [r.idGrupo, r.n]));
+};
+
 const ler = async (id: string): Promise<EstadoLida> => {
   const row = await queryFirst<{ estado: string }>('SELECT estado FROM lidas WHERE id = ?', [id]);
   if (!row) throw new Error('lida_nao_encontrada');
@@ -118,7 +130,7 @@ export const iniciarLida = (propriedadeId: string, config: ConfigLida, agora: Da
   const estado: EstadoLida = {
     id: String(uuid.v4()),
     config,
-    ids: await fotografarIds(propriedadeId, config.selecao, agora),
+    ids: await idsDaSelecao(propriedadeId, config.selecao, agora),
     feitos: {},
     naoReceberam: [],
     deFora: [],

@@ -6,6 +6,8 @@ import { execute } from '../../database/db';
 import { resetarBanco } from '../../test-utils/sqliteDb';
 import {
   ConfigLida,
+  contarPorLote,
+  idsDaSelecao,
   desmarcarFeito,
   encerrarLida,
   faltam,
@@ -157,5 +159,12 @@ describe('lidaService', () => {
     const res = await Promise.allSettled([iniciarLida(P, lista(), agora), iniciarLida(P, lista(), agora)]);
     expect(res.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect((res.find(r => r.status === 'rejected') as PromiseRejectedResult).reason.message).toBe('lida_aberta');
+  });
+
+  it('idsDaSelecao conta sem abrir lida e contarPorLote soma ativos por lote', async () => {
+    await bufalo('d', '004', { grupo: 'g1', status: 0 });
+    expect(await idsDaSelecao(P, { modo: 'lista', lotes: ['g1'] }, agora)).toEqual(['b', 'a']);
+    expect(await lidaAberta(P)).toBeNull();
+    expect(await contarPorLote(P)).toEqual({ g1: 2, g2: 1 });
   });
 });
