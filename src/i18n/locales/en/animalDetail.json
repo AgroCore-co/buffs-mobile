@@ -1,6 +1,6 @@
 {
   "notFound": "Animal not found.\nCheck the sync and try again.",
-  "title": "Health Record: {{brinco}}",
+  "title": "Health Record",
   "tabs": {
     "info": "Information",
     "zootechnical": "Zootechnical",

@@ -25,17 +25,6 @@
     "missingFields": "Preencha o nome da Doença ou selecione uma Medicação.",
     "addSuccess": "Registro sanitário adicionado com sucesso!"
   },
-  "edit": {
-    "title": "Tratamento Sanitário",
-    "diseaseLabel": "Doença: {{value}}",
-    "appliedOn": "Aplicado em: {{date}}",
-    "treatmentDetails": "Detalhes do Tratamento:",
-    "dosageLabel": "Dosagem:",
-    "needsReturnLabel": "Necessita retorno:",
-    "returnLabel": "Retorno:",
-    "deleteTitle": "Excluir Registro Sanitário",
-    "deleteMessage": "Tem certeza que deseja excluir o registro da doença {{doenca}}? Esta ação é irreversível."
-  },
   "card": {
     "noDiagnosis": "Sem diagnóstico",
     "medication": "Medicação",

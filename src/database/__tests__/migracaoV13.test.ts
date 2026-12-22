@@ -18,6 +18,11 @@ const criarTabelasV12 = async () => {
     id TEXT PRIMARY KEY, entity TEXT NOT NULL, operation TEXT NOT NULL, endpoint TEXT NOT NULL,
     method TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING',
     retryCount INTEGER NOT NULL DEFAULT 0, errorMessage TEXT, createdAt TEXT NOT NULL)`);
+  // tabelas que a v14 também altera (já existiam na v12)
+  for (const t of ['pesagens', 'eventos_sanitarios', 'bufalos']) {
+    await execute(`CREATE TABLE ${t} (id TEXT PRIMARY KEY, propriedadeId TEXT, bufaloId TEXT,
+      updatedAt TEXT NOT NULL, deletedAt TEXT, _synced INTEGER NOT NULL DEFAULT 0, _raw TEXT NOT NULL)`);
+  }
   await execute('PRAGMA user_version = 12');
 };
 
@@ -30,7 +35,7 @@ describe('migração v13', () => {
       expect.arrayContaining(['id', 'propriedadeId', 'idIndustria', 'quantidade', 'resultadoTeste', 'observacao', 'dtColeta', 'dia', 'createdAt']),
     );
     expect(await colunas('pending_operations')).toContain('recordId');
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(13);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
   });
 
   it('v12 → v13 não apaga dados e preenche colunas', async () => {
@@ -67,7 +72,7 @@ describe('migração v13', () => {
     expect((await queryAll(`SELECT id FROM ordenhas`)).length).toBe(4);
     expect((await queryFirst<any>(`SELECT recordId FROM pending_operations WHERE id='p1'`)).recordId).toBe('o1');
     expect((await queryFirst<any>(`SELECT recordId FROM pending_operations WHERE id='p2'`)).recordId).toBeNull();
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(13);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
     expect(await colunas('coletas')).toContain('dia');
   });
 
@@ -83,7 +88,7 @@ describe('migração v13', () => {
 
     const o1 = await queryFirst<any>(`SELECT * FROM ordenhas WHERE id = 'o1'`);
     expect([o1.dia, o1.periodo, o1.qtOrdenha]).toEqual(['2026-12-17', 'M', 8.5]);
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(13);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
     await runMigrations();
   });
 
@@ -111,7 +116,7 @@ describe('migração v13', () => {
     await runMigrations();
     const linhas = await queryAll<any>(`SELECT dia FROM ordenhas ORDER BY id`);
     expect(linhas.map((l) => l.dia)).toEqual(['2026-12-17', '2026-12-17']);
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(13);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
   });
 
   it('preenche mais linhas que um bloco de leitura', async () => {

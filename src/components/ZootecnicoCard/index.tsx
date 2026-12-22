@@ -10,6 +10,7 @@ import {
 
 import { colors } from "../../styles/colors";
 
+import { numeroBR } from "../rebanho/registroTextos";
 import { formatarDataBR } from "../../utils/date";
 
 import Calendar from "../../../assets/images/calendar-clock.svg";
@@ -57,7 +58,7 @@ export const ZootecnicoCard = ({
           </Text>
 
           <Text style={styles.value}>
-            {item.peso} kg
+            {numeroBR(item.peso) || "-"} kg
           </Text>
         </View>
 
@@ -83,7 +84,7 @@ export const ZootecnicoCard = ({
 
         <View style={styles.metaBadge}>
           <Text style={styles.metaText}>
-{t("card.cc")} {item.condicaoCorporal}
+{t("card.cc")} {numeroBR(item.condicaoCorporal) || "-"}
           </Text>
         </View>
       </View>

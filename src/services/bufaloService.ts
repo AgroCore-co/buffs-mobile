@@ -3,6 +3,7 @@ import { queryAll, queryFirst, execute } from '../database/db';
 import { enqueue } from './pendingOperationsService';
 import { grupoService, Grupo } from './grupoService';
 import { normalizePayload } from '../utils/normalizePayload';
+import { extrasBufaloV14 } from '../database/schema';
 
 const BUFALO_FIELD_MAP: Record<string, string[]> = {
   nivelMaturidade: ['nivel_maturidade'],
@@ -11,6 +12,7 @@ const BUFALO_FIELD_MAP: Record<string, string[]> = {
   idMae:           ['id_mae'],
   idPropriedade:   ['id_propriedade'],
   dtNascimento:    ['dt_nascimento'],
+  idGrupo:         ['id_grupo'],
 };
 
 export const getBufalos = async (
@@ -126,10 +128,13 @@ export const createBufalo = async (data: any) => {
     updatedAt: now,
   };
 
+  const x = extrasBufaloV14(newRecord);
   await execute(
-    `INSERT INTO bufalos (id, propriedadeId, brinco, sexo, nivelMaturidade, status, idRaca, _raw, _synced, updatedAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-    [id, propriedadeId, data.brinco, data.sexo, nivelMaturidade, data.status ? 1 : 0, idRaca, JSON.stringify(newRecord), now],
+    `INSERT INTO bufalos (id, propriedadeId, brinco, sexo, nivelMaturidade, status, idRaca, _raw, _synced, updatedAt,
+       nome, dtNascimento, idGrupo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+    [id, propriedadeId, data.brinco, data.sexo, nivelMaturidade, data.status ? 1 : 0, idRaca, JSON.stringify(newRecord), now,
+      x.nome, x.dtNascimento, x.idGrupo],
   );
 
   await enqueue('bufalos', 'CREATE', newRecord);
@@ -147,9 +152,12 @@ export const updateBufalo = async (id: string, data: any) => {
   const now = new Date().toISOString();
   const merged = { ...JSON.parse(existing._raw), ...normalized, updatedAt: now };
 
+  const x = extrasBufaloV14(merged);
   await execute(
-    `UPDATE bufalos SET brinco = ?, sexo = ?, nivelMaturidade = ?, status = ?, idRaca = ?, _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?`,
-    [merged.brinco, merged.sexo, merged.nivelMaturidade, merged.status ? 1 : 0, merged.idRaca, JSON.stringify(merged), now, id],
+    `UPDATE bufalos SET brinco = ?, sexo = ?, nivelMaturidade = ?, status = ?, idRaca = ?, _raw = ?, _synced = 0, updatedAt = ?,
+       nome = ?, dtNascimento = ?, idGrupo = ? WHERE id = ?`,
+    [merged.brinco, merged.sexo, merged.nivelMaturidade, merged.status ? 1 : 0, merged.idRaca, JSON.stringify(merged), now,
+      x.nome, x.dtNascimento, x.idGrupo, id],
   );
 
   await enqueue('bufalos', 'UPDATE', merged);
@@ -311,8 +319,8 @@ export const moverBufaloDeGrupo = async (
   if (existing) {
     const merged = { ...JSON.parse(existing._raw), idGrupo: idNovoGrupo, updatedAt: now };
     await execute(
-      `UPDATE bufalos SET _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?`,
-      [JSON.stringify(merged), now, idBufalo],
+      `UPDATE bufalos SET _raw = ?, _synced = 0, updatedAt = ?, idGrupo = ? WHERE id = ?`,
+      [JSON.stringify(merged), now, idNovoGrupo, idBufalo],
     );
   }
 

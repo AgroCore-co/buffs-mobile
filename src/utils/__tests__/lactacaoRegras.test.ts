@@ -6,6 +6,7 @@ import {
   valorForaDoComum,
   quandoFoiOrdenha,
   normalizarDataHora,
+  meioDiaLocal,
   LIMITE_OCORRENCIA,
   LIMITE_PAGINA,
 } from '../lactacaoRegras';
@@ -22,10 +23,20 @@ describe('lactacaoRegras', () => {
     expect(normalizarDataHora('2026-12-17T03:00:00.000Z')).toBe('2026-12-17T03:00:00.000Z');
     expect(normalizarDataHora('2026-12-17')).toBe('2026-12-17');
   });
+  it('meioDiaLocal: o instante das 12:00 locais do dia, que continua no mesmo dia local', () => {
+    expect(meioDiaLocal('2026-12-27')).toBe(new Date(2026, 11, 27, 12, 0, 0).toISOString());
+    expect(diaLocal(meioDiaLocal('2026-12-27'))).toBe('2026-12-27');
+    expect(diaLocal(meioDiaLocal('2027-01-01'))).toBe('2027-01-01');
+  });
   it('diaLocal', () => {
     expect(diaLocal('2026-12-17 03:00:00+00')).toBe('2026-12-17');
     expect(diaLocal('2026-12-17T03:00:00.000Z')).toBe('2026-12-17');
     expect(diaLocal('2026-12-17T02:00:00.000Z')).toBe('2026-12-16');
+    // meia-noite UTC exata é "só o dia" na API: não volta um dia
+    for (const v of ['2026-10-29', '2026-10-29 00:00:00+00', '2026-10-29T00:00:00+00:00', '2026-10-29T00:00:00.000Z']) {
+      expect(diaLocal(v)).toBe('2026-10-29');
+    }
+    expect(diaLocal('2026-10-29T00:00:01.000Z')).toBe('2026-10-28');
   });
   it('diasDeLactacao', () => {
     expect(diasDeLactacao('2026-08-19T03:00:00.000Z', null, agora)).toBe(120);

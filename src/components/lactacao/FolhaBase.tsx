@@ -10,10 +10,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../styles/colors';
 
 const ALTURA_MINIMA_TECLADO = 120;
-type Props = { onFechar: () => void; children: React.ReactNode };
+type Props = {
+  onFechar: () => void;
+  children: React.ReactNode;
+  /** Abre por cima de outra folha, que continua aberta atrás. */
+  sobreposta?: boolean;
+};
 
-type FolhaCtx = { rolarAteOFim: () => void };
-const FolhaContexto = createContext<FolhaCtx>({ rolarAteOFim: () => undefined });
+type FolhaCtx = { rolarAteOFim: () => void; fechar: () => void };
+const FolhaContexto = createContext<FolhaCtx>({ rolarAteOFim: () => undefined, fechar: () => undefined });
 /** Para quem está dentro da folha: rola até o botão Salvar (ex.: ao abrir a observação). */
 export const useFolha = () => useContext(FolhaContexto);
 /** Colocado num trecho que acabou de abrir (ex.: a observação), rola até o botão Salvar. */
@@ -29,7 +34,7 @@ export const RolarAoAbrir: React.FC = () => {
  * Moldura comum das folhas da búfala: altura pelo conteúdo, fecha ao arrastar ou tocar fora.
  * É um BottomSheetModal: fica por cima da tela toda, inclusive da barra de abas.
  */
-export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
+export const FolhaBase: React.FC<Props> = ({ onFechar, children, sobreposta }) => {
   const ref = useRef<BottomSheetModal>(null);
   const rolagem = useRef<any>(null);
   const insets = useSafeAreaInsets();
@@ -55,6 +60,7 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
         rolarPendente.current = true;
         setTimeout(() => { if (rolarPendente.current) rolar(); }, 400);
       },
+      fechar: () => ref.current?.dismiss(),
     }),
     [rolar],
   );
@@ -105,6 +111,7 @@ export const FolhaBase: React.FC<Props> = ({ onFechar, children }) => {
       ref={ref}
       enableDynamicSizing
       enablePanDownToClose
+      stackBehavior={sobreposta ? 'push' : 'switch'}
       onDismiss={aoSumir}
       // Teclado aberto: a folha sobe só o quanto o teclado ocupa, mantém a altura do conteúdo
       // e fica logo acima dele; se não couber, o conteúdo rola. No Android 15+ a janela não

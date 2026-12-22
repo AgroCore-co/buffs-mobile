@@ -249,6 +249,19 @@ const RESOLVERS: Record<string, Resolver> = {
     if (op === 'DELETE') return { endpoint: `/bufalos/${p.id}`, method: 'DELETE' };
     return null;
   },
+  // Baixa e reativação: rotas próprias do servidor, enfileiradas como UPDATE com `acao`.
+  bufalos_status: (op, p) => {
+    if (op !== 'UPDATE') return null;
+    if (p?.acao === 'inativar') {
+      return {
+        endpoint: `/bufalos/${p.id}/inativar`,
+        method: 'POST',
+        body: { dataBaixa: p.dataBaixa, motivoInativo: p.motivoInativo },
+      };
+    }
+    if (p?.acao === 'reativar') return { endpoint: `/bufalos/${p.id}/reativar`, method: 'POST', body: {} };
+    return null;
+  },
   pesagens: (op, p) => {
     if (op === 'CREATE') return { endpoint: `/dados-zootecnicos/bufalo/${p.bufaloId}`, method: 'POST', body: shapePesagemCreate(p) };
     if (op === 'UPDATE') return { endpoint: `/dados-zootecnicos/${p.id}`, method: 'PATCH', body: shapePesagemUpdate(p) };

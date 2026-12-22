@@ -10,6 +10,7 @@ import {
 
 import { colors } from "../../styles/colors";
 
+import { numeroBR, unidadeTexto } from "../rebanho/registroTextos";
 import { formatarDataBR } from "../../utils/date";
 
 import Calendar from "../../../assets/images/calendar-clock.svg";
@@ -81,7 +82,7 @@ export const SanitarioCard = ({
             numberOfLines={1}
           >
             {item.dosagem
-              ? `${item.dosagem} ${item.unidadeMedida}`
+              ? `${numeroBR(item.dosagem, 2)} ${unidadeTexto(item.unidadeMedida)}`
               : "-"}
           </Text>
         </View>

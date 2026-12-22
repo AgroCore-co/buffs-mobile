@@ -1,332 +1,277 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, FlatList, ActivityIndicator, TextInput} from 'react-native';
-import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  ToastAndroid,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { FloatingAction } from 'react-native-floating-action';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { MainLayout } from '../layouts/MainLayout';
-import { useDimensions } from '../utils/useDimensions';
 import { colors } from '../styles/colors';
-import Plus from '../../assets/images/plus.svg';
-import Scanner from '../../assets/images/qr-scan.svg';
 import { usePropriedade } from '../context/PropriedadeContext';
-import bufaloService from '../services/bufaloService';
-import Button from '../components/Button';
-import { CardBufalo } from '../components/CardBufaloRebanho';
-import FiltroRebanho from '../components/SearchBar';
-import { CadastrarBufaloForm } from '../components/CriaBufaloBottomSheet';
-import BuffaloLoader from '../components/BufaloLoader';
+import { useListaRebanho } from '../hooks/useListaRebanho';
+import { useNfcScan } from '../hooks/useNfcScan';
+import { animalDoChip, type FiltrosRebanho, type LinhaAnimal as Animal } from '../services/rebanhoService';
+import { IconeMais, IconeNfc } from '../icons/linha';
 import IconFiltro from '../icons/filter';
-type Animal = {
-  id: string;
-  nome: string;
-  brinco: string;
-  status: boolean;
-  sexo: "F" | "M";
-  maturidade?: string;
-  raca?: string;
-  categoria?: string;
-};
-
-type Filtros = {
-  brinco?: string;
-  sexo?: "M" | "F";
-  nivel_maturidade?: "B" | "N" | "V" | "T";
-  status?: boolean;
-  id_raca?: string;
-};
+import FiltroRebanho from '../components/SearchBar';
+import { FolhaNovoAnimal } from '../components/rebanho/FolhaNovoAnimal';
+import { FolhaLeitura, type ResultadoLeitura } from '../components/rebanho/FolhaLeitura';
+import BuffaloLoader from '../components/BufaloLoader';
+import { BotaoMais } from '../components/lactacao/BotaoMais';
+import { BotoesManejo } from '../components/rebanho/BotoesManejo';
+import { CampoBuscaTag } from '../components/rebanho/CampoBuscaTag';
+import { LinhaAnimal } from '../components/rebanho/LinhaAnimal';
+import { FolhaNovaLida, type ConfigSemSelecao } from '../components/rebanho/FolhaNovaLida';
+import { FolhaEmQuem } from '../components/rebanho/FolhaEmQuem';
+import { tituloLida } from '../components/rebanho/textosLida';
+import { useGrupos } from '../hooks/useGrupos';
+import { faltam, iniciarLida, lidaAberta, type EstadoLida, type TipoLida } from '../services/lidaService';
 
 type RootStackParamList = {
   MainTab: undefined;
   AnimalDetail: { id: string };
-  RebanhoScreen: { lidas?: string[] }; 
-  NfcScannerScreen: undefined;
+  Lida: { tipo: TipoLida } | undefined;
+  Retornos: undefined;
 };
 
+const ESPERA_BUSCA_MS = 300;
 
 export const RebanhoScreen = () => {
   const { t } = useTranslation('rebanho');
-  const { t: tc } = useTranslation('common');
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const route = useRoute<RouteProp<RootStackParamList, 'RebanhoScreen'>>();
-  const { wp, hp } = useDimensions();
   const { propriedadeSelecionada } = usePropriedade();
-  const [animais, setAnimais] = useState<Animal[]>([]);
-  const [animaisFiltrados, setAnimaisFiltrados] = useState<Animal[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [tagsRecebidas, setTagsRecebidas] = useState<string[]>([]); 
+  const propriedadeId = propriedadeSelecionada ?? '';
+  const { preparar } = useNfcScan();
+  const [lendo, setLendo] = useState(false);
 
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [listLoading, setListLoading] = useState(false);
-
-  const [paginaAtual, setPaginaAtual] = useState(1);
-  const [totalPaginas, setTotalPaginas] = useState(1);
-  const [filtros, setFiltros] = useState<Filtros>({});
-  const [selectedZootec, setSelectedZootec] = useState<any>(null);
-
+  const [filtros, setFiltros] = useState<FiltrosRebanho>({});
+  const [textoBusca, setTextoBusca] = useState('');
+  const [busca, setBusca] = useState('');
   const [showFiltro, setShowFiltro] = useState(false);
-  const [searchText, setSearchText] = useState("");
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [atualizando, setAtualizando] = useState(false);
+  const [lidaEmCurso, setLidaEmCurso] = useState<EstadoLida | null>(null);
+  const [novaLida, setNovaLida] = useState<TipoLida | null>(null);
+  const [emQuem, setEmQuem] = useState<ConfigSemSelecao | null>(null);
+  const { grupos } = useGrupos(propriedadeId || null);
 
-  const fetchBufalosFiltrados = async (
-    filtrosAplicados: any = {},
-    page = 1,
-    isInitial = false
-  ) => {
-    try {
-      if (!propriedadeSelecionada) return;
+  const { itens, total, retornos, carregandoMais, fim, carregou, carregarMais, recarregar } =
+    useListaRebanho(propriedadeId, filtros, busca);
+  const listaRef = useRef<FlatList<Animal>>(null);
 
-      if (isInitial) {
-        setInitialLoading(true);
-      } else {
-        setListLoading(true);
-      }
+  // Espera 300 ms depois da digitação.
+  useEffect(() => {
+    const id = setTimeout(() => setBusca(textoBusca.trim()), ESPERA_BUSCA_MS);
+    return () => clearTimeout(id);
+  }, [textoBusca]);
 
-      const { bufalos, meta } = await bufaloService.filtrarBufalos(
-        propriedadeSelecionada,
-        filtrosAplicados,
-        page
-      );
+  useEffect(() => {
+    listaRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [filtros, busca]);
 
-      const animaisFormatados = bufalos.map((b: any) => ({
-        id: b.id ?? b.idBufalo,
-        status: b.status,
-        brinco: b.brinco,
-        nome: b.nome,
-        raca: b.raca?.nome ?? t("fallback.noBreed"),
-        sexo: b.sexo,
-        maturidade: b.nivelMaturidade,
-        categoria: b.categoria
-      }));
-
-      setAnimais(animaisFormatados);
-      setAnimaisFiltrados(animaisFormatados);
-      setPaginaAtual(meta.page);
-      setTotalPaginas(meta.totalPages);
-
-    } catch (err) {
-      console.error("Erro ao buscar búfalos:", err);
-    } finally {
-      setInitialLoading(false);
-      setListLoading(false);
-    }
-  };
-
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await fetchBufalosFiltrados(paginaAtual);
-    setRefreshing(false);
-  };
-
+  // Ao voltar para a aba: lista e contagem de retornos.
+  const recarregarRef = useRef(recarregar);
+  recarregarRef.current = recarregar;
   useFocusEffect(
     useCallback(() => {
-      if (propriedadeSelecionada) {
-        fetchBufalosFiltrados({}, 1, true);
+      recarregarRef.current();
+      if (propriedadeId) {
+        lidaAberta(propriedadeId)
+          .then(setLidaEmCurso)
+          .catch(err => console.error('RebanhoScreen: lida aberta', err));
       }
-    }, [propriedadeSelecionada]),
+    }, [propriedadeId]),
   );
 
-  useEffect(() => {
-    if (!propriedadeSelecionada || initialLoading) return;
-    fetchBufalosFiltrados(filtros, 1);
-  }, [filtros]);
-
-  useEffect(() => {
-    if (route.params?.lidas && route.params.lidas.length > 0) {
-        setTagsRecebidas(route.params.lidas);
-        
-        console.log("Tags lidas recebidas. Processando busca de animais...");
-        navigation.setParams({ lidas: undefined });
-    }
-  }, [route.params?.lidas]);
-
-  const handlePageChange = async (novaPagina: number) => {
-    if (novaPagina < 1 || novaPagina > totalPaginas) return;
-    await fetchBufalosFiltrados(filtros, novaPagina);
-  };
-
-
-  const actions = [
-    {
-      text: t("fab.newAnimal"),
-      icon: <Plus width={24} height={24} fill="black" />, // Use seu SVG aqui
-      name: "NovoAnimal",
-      position: 1,
-      color: colors.brand.primary,
-    },
-    {
-      text: t("fab.nfcScanner"),
-      icon: <Scanner width={24} height={24} fill="black" />,
-      name: "NfcScanner",
-      position: 2,
-      color: colors.brand.primary,
-    },
-  ];
-  const handleActionPress = (name: string | undefined) => {
-    if (name === "NovoAnimal") {
-      setSelectedZootec(true);
-    } else if (name === "NfcScanner") {
-      navigation.navigate('NfcScannerScreen');
+  const puxarParaAtualizar = async () => {
+    setAtualizando(true);
+    try {
+      await recarregar();
+    } finally {
+      setAtualizando(false);
     }
   };
 
-  useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
-      setFiltros(prev => ({
-        ...prev,
-        brinco: searchText.trim() || undefined
-      }));
-    }, 800); 
+  const abrirAnimal = (id: string) => navigation.navigate('AnimalDetail', { id });
 
-    return () => clearTimeout(delayDebounceFn);
-  }, [searchText]);
-
-  const handleQuickSearch = (text: string) => {
-    setSearchText(text);
+  // PESAGEM/SANITÁRIO: com lida aberta, continua; senão monta uma nova (o que fazer → em quem).
+  const comecarLida = (tipo: TipoLida) => {
+    if (lidaEmCurso) navigation.navigate('Lida', undefined);
+    else setNovaLida(tipo);
   };
-  
-  if (initialLoading) {
+
+  const iniciar = async (config: ConfigSemSelecao, selecao: EstadoLida['config']['selecao']) => {
+    try {
+      await iniciarLida(propriedadeId, { ...config, selecao }, new Date());
+    } catch (err) {
+      if (!(err instanceof Error && err.message === 'lida_aberta')) throw err;
+      ToastAndroid.show(t('v2.lida.jaAberta'), ToastAndroid.LONG);
+    }
+    setEmQuem(null);
+    navigation.navigate('Lida', { tipo: config.tipo });
+  };
+
+  const nomesLotes = Object.fromEntries(grupos.map(g => [g.id, g.nome]));
+
+  const lerTag = async () => {
+    if (await preparar()) setLendo(true);
+  };
+
+  const usarChip = async (chip: string): Promise<ResultadoLeitura> => {
+    const animal = await animalDoChip(propriedadeId, chip);
+    if (!animal) return { erro: t('v2.leitura.chipSemAnimal') };
+    return { texto: animal.nome || animal.brinco, seguir: () => abrirAnimal(animal.id) };
+  };
+
+  // A seta "voltar" do Android fecha a folha aberta em vez de sair da aba.
+  const folhaAberta = novoAberto || !!novaLida || !!emQuem || showFiltro;
+  useEffect(() => {
+    if (!folhaAberta) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setNovoAberto(false);
+      setNovaLida(null);
+      setEmQuem(null);
+      setShowFiltro(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [folhaAberta]);
+
+  if (!carregou) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={styles.carregandoTela}>
         <BuffaloLoader />
       </View>
     );
   }
 
+  const rodape = carregandoMais ? (
+    <ActivityIndicator style={styles.carregando} size="small" color={colors.text.muted} />
+  ) : fim && itens.length > 0 ? (
+    <Text style={styles.fimLista}>{t('v2.fimDaLista')}</Text>
+  ) : null;
+
+  const cabecalho = (
+    <View>
+      <BotoesManejo
+        retornos={retornos}
+        onPesagem={() => comecarLida('pesagem')}
+        onSanitario={() => comecarLida('sanitario')}
+        onRetornos={() => navigation.navigate('Retornos')}
+      />
+      {lidaEmCurso && (
+        <TouchableOpacity style={styles.continuar} onPress={() => navigation.navigate('Lida', undefined)} accessibilityRole="button">
+          <Text style={styles.continuarTitulo}>{t('v2.continuarLida')} ›</Text>
+          <Text style={styles.continuarSub} numberOfLines={1}>
+            {tituloLida(t, lidaEmCurso.config, nomesLotes)}
+            {lidaEmCurso.config.selecao.modo === 'lista'
+              ? ` · ${t('v2.faltam', { n: faltam(lidaEmCurso).length, total: lidaEmCurso.ids.length })}`
+              : ''}
+          </Text>
+        </TouchableOpacity>
+      )}
+      <View style={styles.espaco} />
+      <CampoBuscaTag valor={textoBusca} onMudar={setTextoBusca} onLer={lerTag} />
+      <Text style={styles.secao}>
+        {t('v2.titulo')} · {t('v2.total', { n: total })}
+      </Text>
+    </View>
+  );
+
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={{ alignItems: 'center' }}>
-          <Text style={styles.header1Text}>{t("header")}</Text>
-        </View>
+    <View style={styles.tela}>
+      {/* Faixa da hora e das notificações num amarelo mais claro que o topo. */}
+      <View style={{ height: insets.top, backgroundColor: colors.brand.statusBar }} />
+      <View style={styles.topo}>
+        <Text style={styles.titulo}>{t('v2.titulo')}</Text>
+        <TouchableOpacity
+          style={styles.botaoTopo}
+          onPress={() => setShowFiltro(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('v2.filtros')}
+        >
+          <IconFiltro width={22} height={22} fill={colors.text.accent} />
+        </TouchableOpacity>
       </View>
 
-      <MainLayout>
-        <FlatList
-          data={listLoading ? [] : animaisFiltrados}
-          keyExtractor={(item, index) =>
-            String(item.id || index)
-          }
-          showsVerticalScrollIndicator={false}
-
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[colors.brand.primary]}
-              tintColor={colors.brand.primary}
-            />
-          }
-
-          ListHeaderComponent={
-            <View style={styles.card}>
-              <View style={styles.searchBarRow}>
-                <View style={styles.searchContainer}>
-                  <TextInput
-                    placeholder={t("searchPlaceholder")}
-                    value={searchText}
-                    onChangeText={handleQuickSearch}
-                    style={styles.searchInput}
-                  />
-                </View>
-                <TouchableOpacity 
-                  style={styles.filterButton} 
-                  onPress={() => setShowFiltro(true)}
-                >
-                  <IconFiltro width={20} height={20} fill={colors.text.accent} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          }
-
-          renderItem={({ item }) => {
-            return (
-              <CardBufalo
-                nome={item.nome}
-                brinco={item.brinco}
-                status={item.status}
-                sexo={item.sexo}
-                maturidade={item.maturidade || t("fallback.unknownMaturity")}
-                raca={item.raca}
-                categoria={item.categoria}
-                onPress={() =>
-                  navigation.navigate("AnimalDetail", { id: item.id })
-                }
-              />
-            );
-          }}
-
-
-          ListEmptyComponent={
-            listLoading ? (
-              <View style={styles.inlineLoader}>
-                <ActivityIndicator size="large" color={colors.brand.primary} />
-                <Text style={{ marginTop: 8 }}>
-                  {t("updating")}
-                </Text>
-              </View>
-            ) : (
-              <Text style={{ textAlign: "center", marginTop: 20 }}>
-                {t("empty")}
-              </Text>
-            )
-          }
-
-          ListFooterComponent={
-            listLoading ? null : (
-              <View style={styles.pagination}>
-                <Button
-                  title={tc("pagination.previous")}
-                  onPress={() => handlePageChange(paginaAtual - 1)}
-                  disabled={paginaAtual === 1}
-                />
-
-                <Text style={styles.pageInfo}>
-                  {tc("pagination.pageOf", { current: paginaAtual, total: totalPaginas })}
-                </Text>
-
-                <Button
-                  title={tc("pagination.next")}
-                  onPress={() => handlePageChange(paginaAtual + 1)}
-                  disabled={paginaAtual === totalPaginas}
-                />
-              </View>
-            )
-          }
-        />
-      </MainLayout>
-
-      <FloatingAction
-        visible={!listLoading}
-        actions={actions}
-        onPressItem={handleActionPress}
-        buttonSize={60}
-        color={colors.brand.primary}
-        floatingIcon={<Plus width={24} height={24} fill={'black'} />}
-        position="right"
+      <FlatList
+        ref={listaRef}
+        style={styles.lista}
+        contentContainerStyle={styles.listaConteudo}
+        data={itens}
+        keyExtractor={(a) => a.id}
+        renderItem={({ item }) => <LinhaAnimal animal={item} onPress={() => abrirAnimal(item.id)} />}
+        ListHeaderComponent={cabecalho}
+        ListEmptyComponent={<Text style={styles.vazio}>{t('empty')}</Text>}
+        ListFooterComponent={rodape}
+        onEndReached={carregarMais}
+        onEndReachedThreshold={0.5}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={atualizando} onRefresh={puxarParaAtualizar} colors={[colors.brand.dark]} />
+        }
+        initialNumToRender={12}
+        windowSize={7}
       />
 
-        {!!selectedZootec && (
-          <CadastrarBufaloForm
-            key={selectedZootec.id_zootec}
-            onClose={() => setSelectedZootec(null)}
-            onSuccess={() => fetchBufalosFiltrados(filtros, 1)}
-          />
-        )}
+      <BotaoMais
+        itens={[
+          { chave: 'novo', texto: t('v2.novoAnimal'), icone: <IconeMais tamanho={28} cor={colors.text.accent} /> },
+          { chave: 'nfc', texto: t('v2.lerTagNfc'), icone: <IconeNfc tamanho={28} cor={colors.text.accent} /> },
+        ]}
+        onEscolher={(c) => (c === 'novo' ? setNovoAberto(true) : lerTag())}
+      />
 
-        {showFiltro && (
-        <FiltroRebanho 
-          filtros={filtros}
-          onFiltrar={(filtrosDoModal) => {
-            const novoFiltroCompleto = {
-              ...filtrosDoModal,
-              brinco: searchText 
-            };
-            setFiltros(novoFiltroCompleto);
+      {novoAberto && !!propriedadeId && (
+        <FolhaNovoAnimal
+          propriedadeId={propriedadeId}
+          onFechar={() => setNovoAberto(false)}
+          onSalvo={brinco => {
+            setNovoAberto(false);
+            ToastAndroid.show(t('v2.novo.salvo', { tag: brinco }), ToastAndroid.SHORT);
+            recarregar();
           }}
+        />
+      )}
+
+      {lendo && (
+        <FolhaLeitura titulo={t('v2.leitura.titulo.busca')} aoLer={usarChip} onFechar={() => setLendo(false)} />
+      )}
+
+      {novaLida && (
+        <FolhaNovaLida
+          tipo={novaLida}
+          propriedadeId={propriedadeId}
+          onContinuar={c => { setNovaLida(null); setEmQuem(c); }}
+          onFechar={() => setNovaLida(null)}
+        />
+      )}
+
+      {emQuem && (
+        <FolhaEmQuem
+          titulo={t('v2.lida.emQuem', {
+            oque: emQuem.sanitario?.remedio ?? t(emQuem.tipo === 'sanitario' ? 'v2.lida.medicar' : 'v2.lida.pesar'),
+          })}
+          propriedadeId={propriedadeId}
+          onComecar={selecao => iniciar(emQuem, selecao)}
+          onFechar={() => setEmQuem(null)}
+        />
+      )}
+
+      {showFiltro && (
+        <FiltroRebanho
+          filtros={filtros as any}
+          onFiltrar={(f) => setFiltros({ ...f, brinco: undefined })}
           onClose={() => setShowFiltro(false)}
         />
       )}
@@ -335,141 +280,46 @@ export const RebanhoScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1
-   },
-  card: {
-    flex: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 10,
-    backgroundColor: colors.bg.card,
-    borderRadius: 20,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    shadowColor: colors.black,
-    shadowOpacity: 0.05,
-    shadowOffset: {
-      width: 0,
-      height: 2
-    },
-    shadowRadius: 4,
-    elevation: 2,
-    zIndex: 1000
-  },
-  containetSearch: { 
-    flex: 1, 
-   },
-  header: {
-    height: 60,
+  tela: { flex: 1, backgroundColor: colors.bg.screen },
+  carregandoTela: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  topo: {
     backgroundColor: colors.brand.primary,
-    justifyContent: 'center',
-    paddingLeft: 16,
-    borderBottomColor: colors.brand.dark,
-    borderBottomWidth: 2.5,
-    shadowColor: colors.black,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  header1Text: {
-    marginTop: 10,
-    fontSize: 25,
-    fontWeight: "900",
-    textAlign: "center",
-    color: colors.text.accent,
-  },
-  headerButtons: { 
-    marginTop: 25, 
-    flexDirection: "row", 
-    position: "absolute", 
-    right: 20, 
-    gap: 20 
-  },
-  button: {
-    backgroundColor: colors.brand.dark,
-    borderRadius: 50
-  },
-  pageInfo: {
-    marginHorizontal: 12,
-    fontWeight: "600",
-    color: colors.text.body,
-    textAlign: "center",
-  },
-  pagination: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 12,
-    // Folga no fim da lista: a paginação não fica embaixo do botão + flutuante.
-    marginBottom: 110,
-    gap: 8,
-  },
-  loadingContainer: { 
-    flex: 1, 
-    justifyContent: "center", 
-    alignItems: "center" 
-  },
-  tagConfirmationBox: {
-    backgroundColor: colors.status.successActive,
-    borderColor: colors.status.successActive,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 10,
-  },
-  tagConfirmationText: {
-    fontWeight: 'bold',
-    color: colors.status.successActive,
-  },
-    fabMain: {
-    position: 'absolute',
-    right: 16,
-    bottom: 16,
-    backgroundColor: colors.brand.primary,
-  },
-
-  fabChild: {
-    position: 'absolute',
-    right: 16,
-    backgroundColor: colors.brand.dark,
-  },
-
-  inlineLoader: {
-    height: 200,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  searchBarRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    elevation: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 4,
+    justifyContent: 'space-between',
+    minHeight: 58,
   },
-  searchContainer: {
-    flex: 1,
-    height: 50,
-    backgroundColor: colors.bg.card,
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    borderWidth: 1,
-    borderColor: colors.border.default,
+  titulo: { fontSize: 26, fontWeight: '900', color: colors.text.accent },
+  botaoTopo: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  lista: { flex: 1 },
+  listaConteudo: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 110 },
+  espaco: { height: 8 },
+  continuar: {
+    minHeight: 56,
     justifyContent: 'center',
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.situacao.feita,
+    backgroundColor: colors.white,
   },
-  searchInput: { 
-    fontSize: 16, 
+  continuarTitulo: { fontSize: 16, fontWeight: '800', color: colors.text.accent },
+  continuarSub: { fontSize: 14, color: colors.text.muted, marginTop: 2 },
+  secao: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginTop: 14,
+    marginBottom: 2,
   },
-  filterButton: {
-    width: 50,
-    height: 50,
-    backgroundColor: colors.brand.primary,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  }
+  carregando: { marginVertical: 16 },
+  fimLista: { textAlign: 'center', fontSize: 14, color: colors.text.muted, marginVertical: 18 },
+  vazio: { textAlign: 'center', fontSize: 15, color: colors.text.muted, marginTop: 30 },
 });

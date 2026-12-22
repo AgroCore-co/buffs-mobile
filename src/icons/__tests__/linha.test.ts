@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'linha', 'index.tsx'), 'utf8');
-const nomes = ['Casa','Bufalo','Leite','Repro','Cerca','Busca','Tanque','Caminhao','Sol','Lua','Relogio','Alerta','Check','X','Mais','Voltar','Lapis'].map(n => `Icone${n}`);
+const nomes = ['Casa','Bufalo','Leite','Repro','Cerca','Busca','Tanque','Caminhao','Sol','Lua','Relogio','Alerta','Check','X','Mais','Voltar','Lapis','Balanca','Seringa','Calendario','Nfc','Baixa'].map(n => `Icone${n}`);
 
 describe('icones de linha', () => {
   it.each(nomes)('exporta %s', nome => {

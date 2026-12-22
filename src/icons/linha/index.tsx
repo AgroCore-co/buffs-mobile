@@ -150,3 +150,42 @@ export const IconeLapis: React.FC<IconeProps> = props => (
     <Path d="M14 6.5l3 3" strokeWidth={1.3} />
   </Base>
 );
+
+export const IconeBalanca: React.FC<IconeProps> = props => (
+  <Base {...props}>
+    <Rect x={3} y={9} width={18} height={11} rx={3} strokeWidth={2.2} />
+    <Path d="M7.5 9a4.5 4.5 0 0 1 9 0" strokeWidth={2.2} />
+    <Path d="M12 9.2l1.8-2.4" strokeWidth={1.3} />
+    <Path d="M7 15.5h10" strokeWidth={1.3} />
+  </Base>
+);
+
+export const IconeSeringa: React.FC<IconeProps> = props => (
+  <Base {...props}>
+    <Path d="M14.5 4.5l5 5M16.5 2.5l5 5" strokeWidth={1.3} />
+    <Path d="M16 6l2 2-8.5 8.5-4-4L14 4z" strokeWidth={2.2} />
+    <Path d="M9 10.5l2.5 2.5" strokeWidth={1.3} />
+    <Path d="M5.5 12.5L3 15l-.5 3.5L6 18l2.5-2.5M5 19l-2.5 2.5" strokeWidth={1.3} />
+  </Base>
+);
+
+export const IconeCalendario: React.FC<IconeProps> = props => (
+  <Base {...props}>
+    <Rect x={3.5} y={5} width={17} height={15.5} rx={3} strokeWidth={2.2} />
+    <Path d="M8 3v4M16 3v4M3.5 10h17" strokeWidth={1.3} />
+  </Base>
+);
+
+export const IconeNfc: React.FC<IconeProps> = props => (
+  <Base {...props}>
+    <Rect x={3} y={3} width={18} height={18} rx={4} strokeWidth={2.2} />
+    <Path d="M9 8.5a5 5 0 0 1 0 7M12 7a7.5 7.5 0 0 1 0 10M15 5.8a9.5 9.5 0 0 1 0 12.4" strokeWidth={1.3} />
+  </Base>
+);
+
+export const IconeBaixa: React.FC<IconeProps> = props => (
+  <Base {...props}>
+    <Path d="M12 3v12M7 10.5l5 5 5-5" strokeWidth={2.2} />
+    <Path d="M4 20h16" strokeWidth={1.3} />
+  </Base>
+);

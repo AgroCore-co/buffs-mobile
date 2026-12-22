@@ -1,8 +1,8 @@
-import { CREATE_TABLES_SQL } from './schema';
+import { CREATE_TABLES_SQL, extrasPesagem, extrasSanitario, extrasBufaloV14 } from './schema';
 import { execute, queryAll, queryFirst } from './db';
 import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
 
-const CURRENT_VERSION = 13;
+const CURRENT_VERSION = 16;
 const TAMANHO_BLOCO_V13 = 500;
 
 const LEGACY_TABLES = [
@@ -83,6 +83,15 @@ export async function runMigrations(): Promise<void> {
     }
     if (version < 13) {
       await migrarV13();
+    }
+    if (version < 14) {
+      // a v14 já grava as datas normalizadas; a v15 só reprocessa quem parou na v14
+      await migrarV14();
+    } else if (version < 15) {
+      await migrarV15();
+    }
+    if (version < 16) {
+      await migrarV16();
     }
   }
 
@@ -174,6 +183,102 @@ async function migrarV13(): Promise<void> {
           String(recordId),
           op.id,
         ]);
+      }
+    }
+    await execute('COMMIT');
+  } catch (e) {
+    await execute('ROLLBACK').catch(() => undefined);
+    throw e;
+  }
+}
+
+// v14 — colunas consultáveis de pesagens, eventos sanitários e búfalos + tabela lidas.
+async function migrarV14(): Promise<void> {
+  const addColuna = async (tabela: string, nome: string, tipo: string) => {
+    const cols = await queryAll<{ name: string }>(`PRAGMA table_info(${tabela})`);
+    if (!cols.some((c) => c.name === nome)) {
+      await execute(`ALTER TABLE ${tabela} ADD COLUMN ${nome} ${tipo}`);
+    }
+  };
+  for (const a of ALVOS_V14) {
+    for (const [nome, tipo] of a.colunas) await addColuna(a.tabela, nome, tipo);
+  }
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_pesagens_bufalo_dt ON pesagens(bufaloId, dtRegistro)`,
+  );
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_sanit_retorno ON eventos_sanitarios(propriedadeId, necessitaRetorno, dtRetorno)`,
+  );
+  await execute(`CREATE TABLE IF NOT EXISTS lidas (
+    id            TEXT PRIMARY KEY,
+    propriedadeId TEXT,
+    estado        TEXT NOT NULL,
+    criadaEm      TEXT NOT NULL,
+    encerradaEm   TEXT
+  )`);
+
+  // Falhou, desfaz e user_version fica em 13.
+  await preencherExtras(ALVOS_V14);
+}
+
+// v15 — datas do servidor ("2026-12-10 03:00:00+00") ficaram cruas na v14 e o julianday() não as lia.
+// Reprocessa as colunas a partir de _raw com os extras que agora normalizam. Falhou, fica em 14.
+async function migrarV15(): Promise<void> {
+  await preencherExtras(ALVOS_V14);
+}
+
+// v16 — ordenha guardada só com o dia (meia-noite UTC) tinha `dia` um dia antes no fuso do Brasil.
+async function migrarV16(): Promise<void> {
+  await execute(
+    `UPDATE ordenhas SET dia = substr(dtOrdenha, 1, 10)
+     WHERE substr(dtOrdenha, 11) IN ('T00:00:00+00:00', 'T00:00:00Z', 'T00:00:00.000Z')`,
+  );
+}
+
+type AlvoExtras = { tabela: string; colunas: [string, string][]; extras: (r: any) => Record<string, any> };
+
+const ALVOS_V14: AlvoExtras[] = [
+  {
+    tabela: 'pesagens',
+    colunas: [['dtRegistro', 'TEXT'], ['peso', 'REAL'], ['condicaoCorporal', 'INTEGER']],
+    extras: extrasPesagem,
+  },
+  {
+    tabela: 'eventos_sanitarios',
+    colunas: [
+      ['dtAplicacao', 'TEXT'], ['dtRetorno', 'TEXT'], ['necessitaRetorno', 'INTEGER'],
+      ['idMedicao', 'TEXT'], ['dosagem', 'REAL'], ['unidade', 'TEXT'],
+    ],
+    extras: extrasSanitario,
+  },
+  {
+    tabela: 'bufalos',
+    colunas: [['nome', 'TEXT'], ['dtNascimento', 'TEXT'], ['idGrupo', 'TEXT']],
+    extras: extrasBufaloV14,
+  },
+];
+
+/** Recalcula as colunas extras a partir de _raw, em transação única e em blocos por rowid. */
+async function preencherExtras(alvos: AlvoExtras[]): Promise<void> {
+  await execute('BEGIN');
+  try {
+    for (const a of alvos) {
+      let ultimoRowid = -1;
+      for (;;) {
+        const bloco = await queryAll<{ rid: number; id: string; _raw: string }>(
+          `SELECT rowid AS rid, id, _raw FROM ${a.tabela} WHERE rowid > ? ORDER BY rowid LIMIT ?`,
+          [ultimoRowid, TAMANHO_BLOCO_V13],
+        );
+        if (!bloco.length) break;
+        for (const linha of bloco) {
+          const extras = a.extras(parseJson(linha._raw));
+          const nomes = Object.keys(extras);
+          await execute(
+            `UPDATE ${a.tabela} SET ${nomes.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`,
+            [...Object.values(extras), linha.id],
+          );
+        }
+        ultimoRowid = bloco[bloco.length - 1].rid;
       }
     }
     await execute('COMMIT');

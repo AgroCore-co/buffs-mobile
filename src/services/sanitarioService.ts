@@ -2,6 +2,7 @@ import { queryAll, queryFirst, execute } from "../database/db";
 import { enqueue } from "./pendingOperationsService";
 import uuid from "react-native-uuid";
 import { normalizePayload } from '../utils/normalizePayload';
+import { extrasSanitario } from '../database/schema';
 
 export interface Medicacao {
   id_medicacao: string;
@@ -26,11 +27,14 @@ export const sanitarioService = {
     const id = uuid.v4() as string;
     const now = new Date().toISOString();
     const newRecord = { ...d, id, createdAt: now, updatedAt: now };
+    const x = extrasSanitario(newRecord);
 
     await execute(
-      `INSERT INTO eventos_sanitarios (id, bufaloId, propriedadeId, tipo, _raw, _synced, updatedAt)
-       VALUES (?, ?, ?, ?, ?, 0, ?)`,
-      [id, d.idBufalo ?? null, d.idPropriedade ?? null, d.tipo ?? null, JSON.stringify(newRecord), now],
+      `INSERT INTO eventos_sanitarios (id, bufaloId, propriedadeId, tipo, _raw, _synced, updatedAt,
+         dtAplicacao, dtRetorno, necessitaRetorno, idMedicao, dosagem, unidade)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, d.idBufalo ?? null, d.idPropriedade ?? null, d.tipo ?? null, JSON.stringify(newRecord), now,
+        x.dtAplicacao, x.dtRetorno, x.necessitaRetorno, x.idMedicao, x.dosagem, x.unidade],
     );
     await enqueue("eventos_sanitarios", "CREATE", newRecord);
     return newRecord;
@@ -39,12 +43,12 @@ export const sanitarioService = {
   getHistorico: async (id_bufalo: string, page = 1, limit = 10) => {
     const offset = (page - 1) * limit;
     const rows = await queryAll<{ _raw: string }>(
-      `SELECT _raw FROM eventos_sanitarios WHERE bufaloId = ? ORDER BY json_extract(_raw, '$.dtAplicacao') DESC LIMIT ? OFFSET ?`,
+      `SELECT _raw FROM eventos_sanitarios WHERE bufaloId = ? AND deletedAt IS NULL ORDER BY json_extract(_raw, '$.dtAplicacao') DESC LIMIT ? OFFSET ?`,
       [id_bufalo, limit, offset],
     );
 
     const countRow = await queryFirst<{ total: number }>(
-      `SELECT COUNT(*) as total FROM eventos_sanitarios WHERE bufaloId = ?`,
+      `SELECT COUNT(*) as total FROM eventos_sanitarios WHERE bufaloId = ? AND deletedAt IS NULL`,
       [id_bufalo],
     );
     const total = countRow?.total ?? 0;
@@ -109,11 +113,20 @@ export const sanitarioService = {
 
     const now = new Date().toISOString();
     const normalized = normalizePayload(payload, SANITARIO_FIELD_MAP);
-    const merged = { ...(existing ? JSON.parse(existing._raw) : {}), ...normalized, id: id_sanit, updatedAt: now };
+    const antes = existing ? JSON.parse(existing._raw) : {};
+    // Nome antigo em snake_case ganharia do valor novo no envio (ex.: necessita_retorno).
+    for (const [campo, apelidos] of Object.entries(SANITARIO_FIELD_MAP)) {
+      if (normalized[campo] !== undefined) apelidos.forEach((a) => delete antes[a]);
+    }
+    // Trocou o remédio: o nome que veio junto do servidor é do remédio antigo.
+    if (normalized.idMedicao !== undefined && normalized.idMedicao !== antes.idMedicao) delete antes.medicacoe;
+    const merged = { ...antes, ...normalized, id: id_sanit, updatedAt: now };
 
+    const x = extrasSanitario(merged);
     await execute(
-      `UPDATE eventos_sanitarios SET _raw = ?, _synced = 0, updatedAt = ? WHERE id = ?`,
-      [JSON.stringify(merged), now, id_sanit],
+      `UPDATE eventos_sanitarios SET _raw = ?, _synced = 0, updatedAt = ?,
+         dtAplicacao = ?, dtRetorno = ?, necessitaRetorno = ?, idMedicao = ?, dosagem = ?, unidade = ? WHERE id = ?`,
+      [JSON.stringify(merged), now, x.dtAplicacao, x.dtRetorno, x.necessitaRetorno, x.idMedicao, x.dosagem, x.unidade, id_sanit],
     );
     await enqueue("eventos_sanitarios", "UPDATE", merged);
     return merged;
