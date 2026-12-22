@@ -29,7 +29,7 @@ const numero = (txt: string): number | null => {
   return txt.trim() && Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** Montar a lida: Sanitário → remédio (e regra se não houver) + "Pesar junto?"; Pesagem → tipo, "Medicar junto?". Toda pesagem anota peso e escore. */
+/** Montar a lida: Sanitário → remédio (e regra se não houver); Pesagem → tipo. Toda pesagem anota peso e escore. */
 export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinuar, onFechar }) => {
   const { t } = useTranslation('rebanho');
   const [remedios, setRemedios] = useState<Remedio[]>([]);
@@ -40,14 +40,12 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
   const [kgTxt, setKgTxt] = useState('');
   const [unidade, setUnidade] = useState<Unidade>('mL');
   const [tipoPesagem, setTipoPesagem] = useState<TipoPesagem>('Mensal');
-  const [junto, setJunto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
+    if (tipo !== 'sanitario') return;
     listarRemedios(propriedadeId).then(setRemedios).catch(err => console.error('FolhaNovaLida: remédios', err));
-  }, [propriedadeId]);
-
-  const comRemedio = tipo === 'sanitario' || junto;
+  }, [propriedadeId, tipo]);
 
   const regraDigitada = (): RegraDose | null => {
     const q = numero(qtdTxt);
@@ -59,15 +57,15 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
 
   const continuar = () => {
     let sanitario: ConfigLida['sanitario'];
-    if (comRemedio) {
+    if (tipo === 'sanitario') {
       if (!remedio) return setErro(t('v2.erroRemedio'));
       const regra = remedio.regra ?? regraDigitada();
       if (!regra) return setErro(t('v2.lida.erroRegra'));
       sanitario = { idMedicao: remedio.id, remedio: remedio.nome, regra };
     }
-    // O servidor exige peso e escore em toda pesagem, inclusive no "pesar junto" do sanitário.
-    const pesagem = tipo === 'pesagem' || junto ? { anotar: 'pesoEscore' as const, tipoPesagem } : undefined;
-    onContinuar({ tipo, junto, pesagem, sanitario });
+    // O servidor exige peso e escore em toda pesagem.
+    const pesagem = tipo === 'pesagem' ? { anotar: 'pesoEscore' as const, tipoPesagem } : undefined;
+    onContinuar({ tipo, junto: false, pesagem, sanitario });
   };
 
   const botoes = <T extends string>(lista: readonly T[], atual: T, mudar: (v: T) => void, rotulo: (v: T) => string) => (
@@ -81,16 +79,8 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
     </View>
   );
 
-  const simNao = (rotulo: string) => (
-    <>
-      <Text style={e.rotulo}>{rotulo}</Text>
-      {botoes(['nao', 'sim'], junto ? 'sim' : 'nao', v => setJunto(v === 'sim'), v => t(v === 'sim' ? 'v2.lida.sim' : 'v2.nao'))}
-    </>
-  );
-
   const blocoRemedio = (
     <View>
-      {tipo === 'pesagem' && <RolarAoAbrir />}
       <Text style={e.rotulo}>{remedio ? t('v2.qualRemedio') : t('v2.maisUsados')}</Text>
       {remedio ? (
         <TouchableOpacity style={[e.opcao, e.opcaoOn]} onPress={() => setRemedio(null)} accessibilityRole="button">
@@ -151,21 +141,12 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
         <>
           <Text style={e.pergunta}>{t('v2.lida.medicar')} · {t('v2.qualRemedio')}</Text>
           {blocoRemedio}
-          {simNao(t('v2.lida.pesarJunto'))}
-          {junto && (
-            <>
-              <Text style={e.rotulo}>{t('v2.tipoPesagem')}</Text>
-              {botoes(TIPOS_PESAGEM, tipoPesagem, setTipoPesagem, v => t(`v2.tiposPesagem.${v}`))}
-            </>
-          )}
         </>
       ) : (
         <>
           <Text style={e.pergunta}>{t('v2.lida.pesar')} · {t('v2.lida.anotar.pesoEscore')}</Text>
           <Text style={e.rotulo}>{t('v2.tipoPesagem')}</Text>
           {botoes(TIPOS_PESAGEM, tipoPesagem, setTipoPesagem, v => t(`v2.tiposPesagem.${v}`))}
-          {simNao(t('v2.lida.medicarJunto'))}
-          {junto && blocoRemedio}
         </>
       )}
 

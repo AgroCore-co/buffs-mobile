@@ -355,8 +355,6 @@
       "anotar": {
         "pesoEscore": "Weight and score"
       },
-      "medicarJunto": "Treat as well?",
-      "pesarJunto": "Weigh as well?",
       "sim": "Yes",
       "continuar": "Continue",
       "jaAberta": "A session is already open. Continuing it.",
