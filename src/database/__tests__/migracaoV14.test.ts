@@ -22,6 +22,7 @@ const criarTabelasV13 = async () => {
   await execute(`CREATE TABLE pesagens (id TEXT PRIMARY KEY, propriedadeId TEXT, bufaloId TEXT, ${base()})`);
   await execute(`CREATE TABLE eventos_sanitarios (id TEXT PRIMARY KEY, propriedadeId TEXT, bufaloId TEXT, tipo TEXT, ${base()})`);
   await execute(`CREATE TABLE bufalos (id TEXT PRIMARY KEY, propriedadeId TEXT, brinco TEXT, ${base()})`);
+  await execute(`CREATE TABLE ordenhas (id TEXT PRIMARY KEY, idCicloLactacao TEXT, propriedadeId TEXT, dtOrdenha TEXT, dia TEXT, periodo TEXT, qtOrdenha REAL, ${base()})`);
   await execute('PRAGMA user_version = 13');
 };
 
@@ -42,7 +43,7 @@ describe('migração v14', () => {
     expect(await colunas('lidas')).toEqual(['id', 'propriedadeId', 'estado', 'criadaEm', 'encerradaEm']);
     const idx = (await queryAll<any>(`SELECT name FROM sqlite_master WHERE type='index'`)).map((i) => i.name);
     expect(idx).toEqual(expect.arrayContaining(['idx_pesagens_bufalo_dt', 'idx_sanit_retorno']));
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
   });
 
   it('migra de v13 para v14 sem perder linhas', async () => {
@@ -57,7 +58,7 @@ describe('migração v14', () => {
     expect((await queryAll(`SELECT id FROM bufalos`)).length).toBe(1);
     expect((await queryFirst<any>(`SELECT * FROM pesagens WHERE id='p2'`)).peso).toBeNull();
     expect((await queryFirst<any>(`SELECT nome FROM bufalos WHERE id='b1'`)).nome).toBe('Mimosa');
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
   });
 
   it('preenche peso/dtRegistro/condicaoCorporal a partir de _raw (camelCase e snake_case)', async () => {
@@ -107,7 +108,7 @@ describe('migração v14', () => {
     await execute('PRAGMA user_version = 13');
     await runMigrations();
     expect((await queryFirst<any>(`SELECT peso FROM pesagens`)).peso).toBe(10);
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
   });
 
   it('falha no meio desfaz tudo e deixa user_version em 13', async () => {
@@ -127,7 +128,7 @@ describe('migração v14', () => {
     expect(await versao()).toBe(13);
     await runMigrations();
     expect((await queryAll<any>(`SELECT peso FROM pesagens ORDER BY id`)).map((r) => r.peso)).toEqual([10, 20]);
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
   });
 
   it('upsertBatch de pesagem vinda do sync preenche as colunas', async () => {

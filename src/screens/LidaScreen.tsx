@@ -20,6 +20,7 @@ import { getEstadoEnvio, tentarDeNovo, type EstadoEnvio } from '../services/pend
 import { BarraDesfazer } from '../components/lactacao/BarraDesfazer';
 import { FolhaConfirmar } from '../components/lactacao/FolhaConfirmar';
 import { FolhaPesar, type PesagemPendente } from '../components/rebanho/FolhaPesar';
+import { FolhaLeitura, type ResultadoLeitura } from '../components/rebanho/FolhaLeitura';
 import { FolhaMedicar } from '../components/rebanho/FolhaMedicar';
 import { EscolherEntreTags } from '../components/rebanho/EscolherEntreTags';
 import { ListaQuemFalta } from '../components/rebanho/ListaQuemFalta';
@@ -68,6 +69,7 @@ export const LidaScreen = () => {
 
   const [digitado, setDigitado] = useState('');
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const [lendo, setLendo] = useState(false);
   const [folha, setFolha] = useState<Folha | null>(null);
   const [barra, setBarra] = useState<Barra | null>(null);
   const [resumo, setResumo] = useState<Resumo | null>(null);
@@ -185,9 +187,15 @@ export const LidaScreen = () => {
   const procurar = async () => seguir(await entrada.procurar(digitado));
 
   const ler = async () => {
-    const d = await entrada.lerLeitor();
-    if (d?.tipo === 'semLeitor') setMensagem(t('v2.leitorIndisponivel'));
-    else seguir(d);
+    Keyboard.dismiss();
+    setMensagem(null);
+    if (await entrada.preparar()) setLendo(true);
+  };
+
+  const usarChip = async (chip: string): Promise<ResultadoLeitura> => {
+    const d = await entrada.procurarChip(chip);
+    if (d?.tipo !== 'abrir') return { erro: t('v2.leitura.chipSemAnimal') };
+    return { texto: d.animal.nome || d.animal.brinco, seguir: () => seguir(d) };
   };
 
   const comTrava = async (acao: () => Promise<void>) => {
@@ -366,7 +374,6 @@ export const LidaScreen = () => {
           prefixo={entrada.prefixo}
           onAbrir={procurar}
           onLer={ler}
-          lendo={entrada.lendo}
           mensagem={mensagem}
         />
 
@@ -414,6 +421,7 @@ export const LidaScreen = () => {
         </TouchableOpacity>
       </View>
 
+      {lendo && <FolhaLeitura titulo={t('v2.leitura.titulo.busca')} aoLer={usarChip} onFechar={() => setLendo(false)} />}
       {folha?.tipo === 'pesar' && (
         <FolhaPesar
           key={`p-${folha.animal.id}`}

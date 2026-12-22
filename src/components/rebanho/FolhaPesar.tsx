@@ -10,7 +10,9 @@ import { FolhaBase, RolarAoAbrir, estilosFolha as s } from '../lactacao/FolhaBas
 import { registrarPesagem } from '../../services/manejoService';
 import type { Aviso, LinhaAnimal } from '../../services/rebanhoService';
 import { AvisosAnimal } from './AvisosAnimal';
-import { diferencaDoUltimo, validarPeso } from './validacaoManejo';
+import { diferencaDoUltimo, validarPeso, TIPOS_PESAGEM, quandoDoDia } from './validacaoManejo';
+import { LinhaDia } from './LinhaDia';
+import { EscolhaEmLinha } from './EscolhaEmLinha';
 
 /** O servidor exige peso e escore em toda pesagem; não há mais "só peso" nem "só escore". */
 export type AnotarPesagem = 'pesoEscore';
@@ -31,6 +33,8 @@ type Props = {
   /** Aviso da lida acima da folha (ex.: "Já registrado nesta lida", "Não está na lista"). */
   nota?: string;
   config: { anotar: AnotarPesagem; tipoPesagem: string };
+  /** Na ficha do animal: deixa escolher o dia e o tipo (na lida, os dois já vêm definidos). */
+  comOpcoes?: boolean;
   /** Grava a pesagem sozinha e avisa. Não é chamado quando `aoContinuar` está presente. */
   onSalvo?: (r: { idPesagem: string; peso: number; escore: number }) => void;
   /**
@@ -44,10 +48,12 @@ type Props = {
 const ESCORES = [1, 2, 3, 4, 5];
 
 /** Pesagem de um animal: peso grande, diferença da última, escore 1-5 (os dois obrigatórios) e extras opcionais. */
-export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, nota, config, onSalvo, aoContinuar, onFechar }) => {
+export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, nota, config, comOpcoes, onSalvo, aoContinuar, onFechar }) => {
   const { t } = useTranslation('rebanho');
   const [pesoTxt, setPesoTxt] = useState('');
   const [escore, setEscore] = useState<number | null>(null);
+  const [dia, setDia] = useState<string | null>(null);
+  const [tipoPesagem, setTipoPesagem] = useState(config.tipoPesagem);
   const [extrasAbertos, setExtrasAbertos] = useState(false);
   const [extras, setExtras] = useState({ corPelagem: '', formatoChifre: '', porteCorporal: '' });
   const [confirmando, setConfirmando] = useState(false);
@@ -84,7 +90,7 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
     return {
       peso: peso.valor,
       escore,
-      tipoPesagem: config.tipoPesagem,
+      tipoPesagem,
       extras: Object.keys(limpo).length ? limpo : undefined,
     };
   };
@@ -104,7 +110,7 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
     }
     setSalvando(true);
     try {
-      const idPesagem = await registrarPesagem({ propriedadeId, bufaloId: animal.id, ...p, quando: new Date() });
+      const idPesagem = await registrarPesagem({ propriedadeId, bufaloId: animal.id, ...p, quando: quandoDoDia(dia, new Date()) });
       onSalvo?.({ idPesagem, peso: p.peso, escore: p.escore });
     } catch {
       setErro(t('v2.erroSalvar'));
@@ -148,6 +154,17 @@ export const FolhaPesar: React.FC<Props> = ({ animal, propriedadeId, avisos, not
         </View>
       </View>
 
+      {comOpcoes && (
+        <>
+          <LinhaDia dia={dia} onMudar={setDia} />
+          <EscolhaEmLinha
+            rotulo={t('v2.tipoPesagem')}
+            opcoes={TIPOS_PESAGEM.map(v => ({ valor: v, texto: t(`v2.tiposPesagem.${v}`) }))}
+            atual={tipoPesagem}
+            onMudar={setTipoPesagem}
+          />
+        </>
+      )}
       <LinhaOpcional rotulo={t('v2.pelagemChifrePorte')} valor="" onPress={() => setExtrasAbertos(v => !v)} apagado />
       {extrasAbertos && (
         <View style={styles.extras}>

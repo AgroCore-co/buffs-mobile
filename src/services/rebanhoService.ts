@@ -1,5 +1,6 @@
 import { queryAll, queryFirst } from '../database/db';
 import { casarTag, diasDesde, pesagemAntiga, prefixoMaisComum, RegraDose, situacaoRetorno } from '../utils/rebanhoRegras';
+import { normalizarDataHora } from '../utils/lactacaoRegras';
 
 export type FiltrosRebanho = {
   brinco?: string;
@@ -153,6 +154,17 @@ export const buscarPorTag = async (propriedadeId: string, digitado: string): Pro
   return rows.map(paraLinha);
 };
 
+/** Animal da fazenda que usa este chip, ativo ou não (chip de animal com baixa também conta como usado). */
+export const animalDoChip = async (propriedadeId: string, chip: string): Promise<LinhaAnimal | null> => {
+  const rows = await queryAll<any>(
+    `SELECT ${COLUNAS_ANIMAL} FROM bufalos b
+     WHERE b.propriedadeId = ? AND b.deletedAt IS NULL AND UPPER(b.microchip) = UPPER(?)
+     ORDER BY IFNULL(b.status, 1) DESC LIMIT 1`,
+    [propriedadeId, chip.trim()],
+  );
+  return rows.length ? paraLinha(rows[0]) : null;
+};
+
 /** Prefixo mais comum das tags ativas da fazenda (o que a lida completa sozinha). */
 export const prefixoDaFazenda = async (propriedadeId: string): Promise<string> => {
   const rows = await queryAll<{ brinco: string | null }>(
@@ -227,7 +239,7 @@ export const getFicha = async (bufaloId: string, agora: Date): Promise<Ficha> =>
   if (!r) throw new Error('Animal não encontrado');
 
   const esc = await queryFirst<{ cc: number | null }>(
-    `SELECT condicaoCorporal AS cc FROM pesagens
+    `SELECT CAST(COALESCE(json_extract(_raw, '$.condicaoCorporal'), condicaoCorporal) AS REAL) AS cc FROM pesagens
      WHERE bufaloId = ? AND deletedAt IS NULL AND condicaoCorporal IS NOT NULL
      ORDER BY julianday(dtRegistro) DESC LIMIT 1`,
     [bufaloId],
@@ -255,6 +267,15 @@ export const getFicha = async (bufaloId: string, agora: Date): Promise<Ficha> =>
     retorno: ret ? { id: ret.id, dt: ret.dt, situacao: situacaoRetorno(ret.dt, agora) } : null,
   };
 };
+
+/** Pesagem imediatamente antes de `dt` (para dizer quanto o animal ganhou ou perdeu). */
+export const pesagemAnterior = async (bufaloId: string, dt: string): Promise<{ peso: number; dt: string } | null> =>
+  (await queryFirst<{ peso: number; dt: string }>(
+    `SELECT peso, dtRegistro AS dt FROM pesagens
+     WHERE bufaloId = ? AND deletedAt IS NULL AND peso IS NOT NULL AND julianday(dtRegistro) < julianday(?)
+     ORDER BY julianday(dtRegistro) DESC LIMIT 1`,
+    [bufaloId, normalizarDataHora(dt)],
+  )) ?? null;
 
 export const listarRetornos = async (propriedadeId: string, agora: Date): Promise<LinhaRetorno[]> => {
   const rows = await queryAll<any>(

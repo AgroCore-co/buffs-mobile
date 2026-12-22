@@ -6,6 +6,7 @@ import { execute } from '../../database/db';
 import { resetarBanco } from '../../test-utils/sqliteDb';
 import {
   animaisPorIds,
+  animalDoChip,
   buscarPorTag,
   contarRetornosHoje,
   getAvisos,
@@ -121,6 +122,17 @@ describe('buscarPorTag', () => {
     expect(r.map(i => i.id).sort()).toEqual(['b1', 'b2']);
     expect((await buscarPorTag(P, '985000111')).map(i => i.id)).toEqual(['b3']);
     expect(await buscarPorTag(P, '106')).toEqual([]);
+  });
+});
+
+describe('animalDoChip', () => {
+  it('acha pelo chip, também inativo, e só na fazenda', async () => {
+    await bufalo('b1', 'IZ-104', null, { microchip: '04A2B3' });
+    await bufalo('b2', 'IZ-105', null, { microchip: '04FFFF', status: 0 });
+    expect((await animalDoChip(P, '04a2b3'))?.id).toBe('b1');
+    expect(await animalDoChip(P, '04FFFF')).toMatchObject({ id: 'b2', ativo: false });
+    expect(await animalDoChip(P, '04')).toBeNull();
+    expect(await animalDoChip('outra', '04A2B3')).toBeNull();
   });
 });
 

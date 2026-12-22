@@ -10,9 +10,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, ToastAndroid } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import NfcManager, { NfcTech } from 'react-native-nfc-manager';
 
 export function useNfcScan() {
+  const { t } = useTranslation('nfc');
   const [scanning, setScanning] = useState(false);
   const mountedRef = useRef(true);
 
@@ -51,11 +54,36 @@ export function useNfcScan() {
     }
   }, []);
 
+  /**
+   * Confere o NFC antes de pedir para encostar o brinco. Se não der para ler, já avisa
+   * (desligado: aviso do Android que leva ao ajuste) e devolve false.
+   */
+  const preparar = useCallback(async (): Promise<boolean> => {
+    try {
+      if (!(await NfcManager.isSupported())) throw new Error('sem NFC');
+      await NfcManager.start();
+      if (await NfcManager.isEnabled()) return true;
+    } catch {
+      ToastAndroid.show(t('off.unsupported'), ToastAndroid.LONG);
+      return false;
+    }
+    Alert.alert(
+      t('off.title'),
+      t('off.message'),
+      [
+        { text: t('off.later'), style: 'cancel' },
+        { text: t('off.open'), onPress: () => { NfcManager.goToNfcSetting().catch(() => undefined); } },
+      ],
+      { cancelable: true },
+    );
+    return false;
+  }, [t]);
+
   /** Cancela uma leitura em andamento. */
   const cancel = useCallback(() => {
     try { NfcManager.cancelTechnologyRequest(); } catch {}
     if (mountedRef.current) setScanning(false);
   }, []);
 
-  return { scan, cancel, scanning };
+  return { scan, cancel, scanning, preparar };
 }

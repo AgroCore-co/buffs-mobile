@@ -1,4 +1,4 @@
-import { NOME_MAX, dataBaixaValida, nomeParaEnvio, pesagemAoNascer, validarNovo } from '../validacaoNovo';
+import { NOME_MAX, ajustarMaturidade, chaveCategoria, dataBaixaValida, erroDoParente, maturidadesDoSexo, nomeParaEnvio, pesagemAoNascer, validarNovo } from '../validacaoNovo';
 
 describe('validarNovo', () => {
   const base = { brinco: 'IZ-105', sexo: 'F' as const, origem: 'nasceu' as const, maeId: 'm1' };
@@ -50,5 +50,33 @@ describe('nomeParaEnvio', () => {
     expect(NOME_MAX).toBe(20);
     expect(nomeParaEnvio(' Mimosa ', 'IZ-105')).toBe('Mimosa');
     expect(nomeParaEnvio('x'.repeat(30), 'IZ-105')).toHaveLength(20);
+  });
+});
+
+describe('maturidade conforme o sexo', () => {
+  it('fêmea não é touro e macho não é vaca', () => {
+    expect(maturidadesDoSexo('F')).toEqual(['B', 'N', 'V']);
+    expect(maturidadesDoSexo('M')).toEqual(['B', 'N', 'T']);
+  });
+  it('trocar o sexo só muda o adulto', () => {
+    expect(ajustarMaturidade('T', 'F')).toBe('V');
+    expect(ajustarMaturidade('V', 'M')).toBe('T');
+    expect(ajustarMaturidade('N', 'M')).toBe('N');
+  });
+  it('nome da categoria no gênero certo', () => {
+    expect(chaveCategoria('B', 'F')).toBe('v2.bezerra');
+    expect(chaveCategoria('N', 'M')).toBe('v2.novilho');
+    expect(chaveCategoria('N', 'F')).toBe('maturity.N');
+  });
+});
+
+describe('chip lido para mãe ou pai', () => {
+  it('só aceita animal ativo do sexo certo', () => {
+    expect(erroDoParente({ sexo: 'F', ativo: true }, 'F')).toBeNull();
+    expect(erroDoParente({ sexo: 'M', ativo: true }, 'M')).toBeNull();
+    expect(erroDoParente({ sexo: 'M', ativo: true }, 'F')).toBe('chipNaoFemea');
+    expect(erroDoParente({ sexo: 'F', ativo: true }, 'M')).toBe('chipNaoMacho');
+    expect(erroDoParente({ sexo: 'F', ativo: false }, 'F')).toBe('chipSemAnimal');
+    expect(erroDoParente(null, 'F')).toBe('chipSemAnimal');
   });
 });

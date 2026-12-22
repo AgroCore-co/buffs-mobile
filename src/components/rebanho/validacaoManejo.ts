@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { lerNumero } from '../../utils/numero';
 
 const LIMITE_ESTRANHO = 0.2;
@@ -29,3 +30,10 @@ export function diferencaDoUltimo(peso: number, ultimoPeso: number | null): numb
   if (ultimoPeso == null) return null;
   return Math.round((peso - ultimoPeso) * 10) / 10;
 }
+
+export const TIPOS_PESAGEM = ['Semanal', 'Quinzenal', 'Mensal', 'Semestral'] as const;
+export const UNIDADES = ['mL', 'g', 'UI', 'comprimido'] as const;
+
+/** Momento do registro: agora, ou o meio-dia do dia escolhido (não muda de dia com o fuso). */
+export const quandoDoDia = (dia: string | null, agora: Date): Date =>
+  dia == null || dayjs(agora).isSame(dia, 'day') ? agora : dayjs(dia).hour(12).minute(0).second(0).millisecond(0).toDate();

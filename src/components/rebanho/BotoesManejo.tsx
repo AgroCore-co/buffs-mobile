@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   linha: { flexDirection: 'row', gap: 8 },
   botao: {
     flex: 1,
-    height: 40,
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderWidth: 1.5,
     borderColor: colors.border.default,
-    borderRadius: 10,
+    borderRadius: 12,
   },
   botaoAlerta: { borderColor: colors.situacao.falta },
   texto: { fontSize: 11.5, fontWeight: '800', color: colors.text.accent, letterSpacing: 0.2, flexShrink: 1 },

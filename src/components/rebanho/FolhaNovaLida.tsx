@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { useTranslation } from 'react-i18next';
 import { colors } from '../../styles/colors';
@@ -7,6 +7,7 @@ import { FolhaBase, RolarAoAbrir, estilosFolha as s } from '../lactacao/FolhaBas
 import { listarRemedios, type Remedio } from '../../services/rebanhoService';
 import type { ConfigLida, TipoLida } from '../../services/lidaService';
 import type { RegraDose } from '../../utils/rebanhoRegras';
+import { TIPOS_PESAGEM, UNIDADES } from './validacaoManejo';
 import { estilosLida as e } from './estilosLida';
 import { textoRegra } from './textosLida';
 
@@ -20,9 +21,7 @@ type Props = {
 };
 
 const TOP = 3;
-const TIPOS_PESAGEM = ['Semanal', 'Quinzenal', 'Mensal', 'Semestral'] as const;
 type TipoPesagem = (typeof TIPOS_PESAGEM)[number];
-const UNIDADES = ['mL', 'g', 'UI', 'comprimido'] as const;
 type Unidade = (typeof UNIDADES)[number];
 
 const numero = (txt: string): number | null => {
@@ -74,7 +73,7 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
   const botoes = <T extends string>(lista: readonly T[], atual: T, mudar: (v: T) => void, rotulo: (v: T) => string) => (
     <View style={e.linhaBotoes}>
       {lista.map(v => (
-        <TouchableOpacity key={v} style={[e.escolha, atual === v && e.escolhaOn]} onPress={() => { mudar(v); setErro(null); }}
+        <TouchableOpacity key={v} style={[e.escolha, styles.inteiro, atual === v && e.escolhaOn]} onPress={() => { mudar(v); setErro(null); }}
           accessibilityRole="button" accessibilityState={{ selected: atual === v }}>
           <Text style={e.escolhaTxt}>{rotulo(v)}</Text>
         </TouchableOpacity>
@@ -177,3 +176,8 @@ export const FolhaNovaLida: React.FC<Props> = ({ tipo, propriedadeId, onContinua
     </FolhaBase>
   );
 };
+
+const styles = StyleSheet.create({
+  // no máximo dois por linha, para a palavra caber inteira
+  inteiro: { flexBasis: '40%' },
+});

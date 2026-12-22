@@ -60,7 +60,7 @@ describe('datas do servidor (timestamptz "YYYY-MM-DD HH:MM:SS+00")', () => {
 });
 
 describe('migração v15', () => {
-  it('reprocessa a partir de _raw as datas cruas da v14 e vai para a versão 15', async () => {
+  it('reprocessa a partir de _raw as datas cruas da v14 e vai para a versão atual', async () => {
     await criarBancoV14();
     await inserirCru('pesagens', 'p1', { dtRegistro: '2026-12-10 03:00:00+00', peso: 300, condicaoCorporal: 3 },
       { dtRegistro: '2026-12-10 03:00:00+00', peso: 300 });
@@ -72,7 +72,7 @@ describe('migração v15', () => {
       { dtNascimento: '2022-01-05 03:00:00+00' });
     await inserirCru('bufalos', 'b2', 'nao-json', {});
     await runMigrations();
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
     const p1 = await queryFirst<any>(`SELECT dtRegistro, peso, condicaoCorporal FROM pesagens WHERE id='p1'`);
     expect(p1).toEqual({ dtRegistro: '2026-12-10T03:00:00+00:00', peso: 300, condicaoCorporal: 3 });
     expect((await queryFirst<any>(`SELECT dtRegistro FROM pesagens WHERE id='p2'`)).dtRegistro).toBe('2026-12-11');
@@ -90,7 +90,7 @@ describe('migração v15', () => {
     await execute('PRAGMA user_version = 14');
     await runMigrations();
     expect((await queryFirst<any>(`SELECT dtRegistro FROM pesagens`)).dtRegistro).toBe('2026-12-10T03:00:00+00:00');
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
   });
 
   it('falha no meio desfaz tudo e deixa user_version em 14', async () => {
@@ -109,6 +109,6 @@ describe('migração v15', () => {
     expect((await queryFirst<any>(`SELECT dtRegistro FROM pesagens WHERE id='p1'`)).dtRegistro).toBe('cru1');
     expect(await versao()).toBe(14);
     await runMigrations();
-    expect(await versao()).toBe(15);
+    expect(await versao()).toBe(16);
   });
 });

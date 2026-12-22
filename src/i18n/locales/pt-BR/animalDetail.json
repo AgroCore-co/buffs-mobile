@@ -1,6 +1,6 @@
 {
   "notFound": "Animal não encontrado.\nVerifique a sincronização e tente novamente.",
-  "title": "Prontuário: {{brinco}}",
+  "title": "Prontuário",
   "tabs": {
     "info": "Informações",
     "zootechnical": "Zootécnico",

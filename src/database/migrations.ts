@@ -2,7 +2,7 @@ import { CREATE_TABLES_SQL, extrasPesagem, extrasSanitario, extrasBufaloV14 } fr
 import { execute, queryAll, queryFirst } from './db';
 import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
 
-const CURRENT_VERSION = 15;
+const CURRENT_VERSION = 16;
 const TAMANHO_BLOCO_V13 = 500;
 
 const LEGACY_TABLES = [
@@ -89,6 +89,9 @@ export async function runMigrations(): Promise<void> {
       await migrarV14();
     } else if (version < 15) {
       await migrarV15();
+    }
+    if (version < 16) {
+      await migrarV16();
     }
   }
 
@@ -222,6 +225,14 @@ async function migrarV14(): Promise<void> {
 // Reprocessa as colunas a partir de _raw com os extras que agora normalizam. Falhou, fica em 14.
 async function migrarV15(): Promise<void> {
   await preencherExtras(ALVOS_V14);
+}
+
+// v16 — ordenha guardada só com o dia (meia-noite UTC) tinha `dia` um dia antes no fuso do Brasil.
+async function migrarV16(): Promise<void> {
+  await execute(
+    `UPDATE ordenhas SET dia = substr(dtOrdenha, 1, 10)
+     WHERE substr(dtOrdenha, 11) IN ('T00:00:00+00:00', 'T00:00:00Z', 'T00:00:00.000Z')`,
+  );
 }
 
 type AlvoExtras = { tabela: string; colunas: [string, string][]; extras: (r: any) => Record<string, any> };

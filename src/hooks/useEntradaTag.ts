@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNfcScan } from './useNfcScan';
 import type { EstadoLida } from '../services/lidaService';
-import { buscarPorTag, prefixoDaFazenda, type LinhaAnimal } from '../services/rebanhoService';
+import { animalDoChip, buscarPorTag, prefixoDaFazenda, type LinhaAnimal } from '../services/rebanhoService';
 
 export type DecisaoTag =
   | { tipo: 'naoAchei' }
@@ -25,11 +25,11 @@ export const decidirTag = (achados: LinhaAnimal[], estado: EstadoLida): DecisaoT
 
 /**
  * Entrada da tag na lida: prefixo da fazenda (para mostrar fixo no campo), busca do que
- * foi digitado e leitura pelo leitor. `semLeitor` = NFC ausente, desligado ou cancelado.
+ * foi digitado e busca pelo chip lido.
  */
 export function useEntradaTag(propriedadeId: string | null, estado: EstadoLida | null) {
   const [prefixo, setPrefixo] = useState('');
-  const { scan, scanning } = useNfcScan();
+  const { preparar } = useNfcScan();
 
   useEffect(() => {
     let vivo = true;
@@ -51,11 +51,15 @@ export function useEntradaTag(propriedadeId: string | null, estado: EstadoLida |
     [propriedadeId, estado],
   );
 
-  const lerLeitor = useCallback(async (): Promise<DecisaoTag | { tipo: 'semLeitor' } | null> => {
-    const tag = await scan();
-    if (!tag) return { tipo: 'semLeitor' };
-    return procurar(tag);
-  }, [scan, procurar]);
+  /** Pelo chip: identifica o animal exato (o código do chip não passa pela busca de tag). */
+  const procurarChip = useCallback(
+    async (chip: string): Promise<DecisaoTag | null> => {
+      if (!propriedadeId || !estado) return null;
+      const animal = await animalDoChip(propriedadeId, chip);
+      return decidirTag(animal?.ativo ? [animal] : [], estado);
+    },
+    [propriedadeId, estado],
+  );
 
-  return { prefixo, procurar, lerLeitor, lendo: scanning };
+  return { prefixo, procurar, procurarChip, preparar };
 }

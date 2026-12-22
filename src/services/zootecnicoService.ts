@@ -18,12 +18,12 @@ export const zootecService = {
   getHistorico: async (id_bufalo: string, page = 1, limit = 10) => {
     const offset = (page - 1) * limit;
     const rows = await queryAll<{ _raw: string }>(
-      `SELECT _raw FROM pesagens WHERE bufaloId = ? ORDER BY json_extract(_raw, '$.dtRegistro') DESC LIMIT ? OFFSET ?`,
+      `SELECT _raw FROM pesagens WHERE bufaloId = ? AND deletedAt IS NULL ORDER BY json_extract(_raw, '$.dtRegistro') DESC LIMIT ? OFFSET ?`,
       [id_bufalo, limit, offset],
     );
 
     const countRow = await queryFirst<{ total: number }>(
-      `SELECT COUNT(*) as total FROM pesagens WHERE bufaloId = ?`,
+      `SELECT COUNT(*) as total FROM pesagens WHERE bufaloId = ? AND deletedAt IS NULL`,
       [id_bufalo],
     );
     const total = countRow?.total ?? 0;

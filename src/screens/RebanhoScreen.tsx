@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -18,11 +19,12 @@ import { colors } from '../styles/colors';
 import { usePropriedade } from '../context/PropriedadeContext';
 import { useListaRebanho } from '../hooks/useListaRebanho';
 import { useNfcScan } from '../hooks/useNfcScan';
-import { buscarPorTag, type FiltrosRebanho, type LinhaAnimal as Animal } from '../services/rebanhoService';
+import { animalDoChip, type FiltrosRebanho, type LinhaAnimal as Animal } from '../services/rebanhoService';
 import { IconeMais, IconeNfc } from '../icons/linha';
 import IconFiltro from '../icons/filter';
 import FiltroRebanho from '../components/SearchBar';
 import { FolhaNovoAnimal } from '../components/rebanho/FolhaNovoAnimal';
+import { FolhaLeitura, type ResultadoLeitura } from '../components/rebanho/FolhaLeitura';
 import BuffaloLoader from '../components/BufaloLoader';
 import { BotaoMais } from '../components/lactacao/BotaoMais';
 import { BotoesManejo } from '../components/rebanho/BotoesManejo';
@@ -49,7 +51,8 @@ export const RebanhoScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { propriedadeSelecionada } = usePropriedade();
   const propriedadeId = propriedadeSelecionada ?? '';
-  const { scan } = useNfcScan();
+  const { preparar } = useNfcScan();
+  const [lendo, setLendo] = useState(false);
 
   const [filtros, setFiltros] = useState<FiltrosRebanho>({});
   const [textoBusca, setTextoBusca] = useState('');
@@ -121,16 +124,28 @@ export const RebanhoScreen = () => {
   const nomesLotes = Object.fromEntries(grupos.map(g => [g.id, g.nome]));
 
   const lerTag = async () => {
-    const tag = await scan();
-    if (!tag) {
-      ToastAndroid.show(t('v2.leitorIndisponivel'), ToastAndroid.LONG);
-      return;
-    }
-    const achados = await buscarPorTag(propriedadeId, tag);
-    if (achados.length === 0) ToastAndroid.show(t('v2.naoAchei'), ToastAndroid.LONG);
-    else if (achados.length === 1) abrirAnimal(achados[0].id);
-    else setTextoBusca(tag);
+    if (await preparar()) setLendo(true);
   };
+
+  const usarChip = async (chip: string): Promise<ResultadoLeitura> => {
+    const animal = await animalDoChip(propriedadeId, chip);
+    if (!animal) return { erro: t('v2.leitura.chipSemAnimal') };
+    return { texto: animal.nome || animal.brinco, seguir: () => abrirAnimal(animal.id) };
+  };
+
+  // A seta "voltar" do Android fecha a folha aberta em vez de sair da aba.
+  const folhaAberta = novoAberto || !!novaLida || !!emQuem || showFiltro;
+  useEffect(() => {
+    if (!folhaAberta) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setNovoAberto(false);
+      setNovaLida(null);
+      setEmQuem(null);
+      setShowFiltro(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [folhaAberta]);
 
   if (!carregou) {
     return (
@@ -227,6 +242,10 @@ export const RebanhoScreen = () => {
             recarregar();
           }}
         />
+      )}
+
+      {lendo && (
+        <FolhaLeitura titulo={t('v2.leitura.titulo.busca')} aoLer={usarChip} onFechar={() => setLendo(false)} />
       )}
 
       {novaLida && (

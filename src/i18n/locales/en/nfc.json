@@ -12,6 +12,13 @@
   "initError": "Initialization error. Check the permissions.",
   "title": "NFC Scanning",
   "finish": "Finish and Go Back",
+  "off": {
+    "unsupported": "This phone cannot read ear tags. Type the tag.",
+    "title": "NFC is off",
+    "message": "To read the ear tag, turn on NFC in the phone settings.",
+    "later": "Not now",
+    "open": "Open settings"
+  },
   "input": {
     "scanning": "Reading RFID tag…",
     "scan": "Read RFID tag",

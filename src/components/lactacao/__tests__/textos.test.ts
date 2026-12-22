@@ -65,5 +65,6 @@ describe('quandoRegistro', () => {
     expect(quandoRegistro(noite(16, 0), agora, t)).toBe('ontem');
     expect(quandoRegistro(noite(17, 0), agora, t)).toBe('hoje');
     expect(quandoRegistro(noite(10, 0), agora, t)).toBe('10/12');
+    expect(quandoRegistro('2026-12-16 00:00:00+00', agora, t)).toBe('ontem');
   });
 });

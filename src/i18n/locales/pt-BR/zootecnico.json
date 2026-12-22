@@ -32,20 +32,6 @@
     "monthly": "Mensal",
     "biannual": "Semestral"
   },
-  "edit": {
-    "title": "Detalhes do Evento",
-    "recordLabel": "Registro {{type}}",
-    "recordDate": "Data do Registro: {{date}}",
-    "animalDetails": "Detalhes do Animal",
-    "weight": "Peso",
-    "bodyCondition": "Condição Corporal (CC)",
-    "coat": "Pelagem",
-    "horn": "Chifre",
-    "size": "Porte",
-    "saveChanges": "Salvar Alterações",
-    "deleteTitle": "Excluir Registro Zootécnico",
-    "deleteMessage": "Tem certeza que deseja excluir o registro da data {{date}}? Esta ação é irreversível."
-  },
   "card": {
     "weight": "Peso",
     "size": "Porte",

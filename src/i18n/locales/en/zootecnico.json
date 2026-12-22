@@ -32,20 +32,6 @@
     "monthly": "Monthly",
     "biannual": "Biannual"
   },
-  "edit": {
-    "title": "Event Details",
-    "recordLabel": "Record {{type}}",
-    "recordDate": "Record Date: {{date}}",
-    "animalDetails": "Animal Details",
-    "weight": "Weight",
-    "bodyCondition": "Body Condition (BC)",
-    "coat": "Coat",
-    "horn": "Horn",
-    "size": "Size",
-    "saveChanges": "Save Changes",
-    "deleteTitle": "Delete Zootechnical Record",
-    "deleteMessage": "Are you sure you want to delete the record from {{date}}? This action is irreversible."
-  },
   "card": {
     "weight": "Weight",
     "size": "Size",

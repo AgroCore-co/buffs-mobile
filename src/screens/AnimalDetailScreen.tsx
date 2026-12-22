@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { View, FlatList, RefreshControl, ScrollView, StyleSheet, Text, ToastAndroid, TouchableOpacity } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { BackHandler, View, FlatList, RefreshControl, ScrollView, StyleSheet, Text, ToastAndroid, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { colors } from "../styles/colors";
 import { Tabs } from "../components/Tabs";
-import { AnimalInfoCard } from "../components/AnimalInfoCard";
 import { ZootecnicoCard } from "../components/ZootecnicoCard";
 import { SanitarioCard } from "../components/SanitarioCard";
 import bufaloService from "../services/bufaloService";
@@ -12,18 +11,20 @@ import zootecnicoService from "../services/zootecnicoService";
 import sanitarioService from "../services/sanitarioService";
 import { MainLayout } from "../layouts/MainLayout";
 import Button from "../components/Button";
-import { ZootecnicoBottomSheet } from "../components/ZootecnicoBottomSheet"; 
-import { SanitarioBottomSheet } from "../components/SanitarioBottomSheet";
+import { FolhaRegistroPesagem } from "../components/rebanho/FolhaRegistroPesagem";
+import { FolhaRegistroRemedio } from "../components/rebanho/FolhaRegistroRemedio";
 import { AnimalEditBottomSheet } from "../components/AnimalEditBottomSheet";
 import { usePropriedade } from "../context/PropriedadeContext";
-import { SanitarioAddBottomSheet } from "../components/SanitarioAddBottomSheet";
-import { ZootecnicoAddBottomSheet } from "../components/ZootecnicoAddBottomSheet";
-import Plus from '../../assets/images/plus.svg';
 import BuffaloLoader from "../components/BufaloLoader";
 import ArrowLeftIcon from "../icons/arrowLeft";
-import { piqueteService } from "../services/piqueteService";
 import { useTranslation } from "react-i18next";
 import { TopoFicha } from "../components/rebanho/TopoFicha";
+import { SituacaoAnimal } from "../components/rebanho/SituacaoAnimal";
+import { InformacoesAnimal } from "../components/rebanho/InformacoesAnimal";
+import { FolhaPiquete } from "../components/rebanho/FolhaPiquete";
+import { ondeEsta, type OndeEsta } from "../services/ondeEstaService";
+import { FolhaTrocarLote } from "../components/rebanho/FolhaTrocarLote";
+import { useGrupos } from "../hooks/useGrupos";
 import { FolhaPesar } from "../components/rebanho/FolhaPesar";
 import { FolhaMedicar } from "../components/rebanho/FolhaMedicar";
 import { FolhaBaixa } from "../components/rebanho/FolhaBaixa";
@@ -65,7 +66,7 @@ export const AnimalDetailScreen = () => {
   const navigation = useNavigation<{ goBack: () => void }>();
   const { t } = useTranslation("animalDetail");
   const { t: tc } = useTranslation("common");
-  const [tab, setTab] = useState<"info" | "zootec" | "sanit">("info");
+  const [tab, setTab] = useState<"zootec" | "sanit">("zootec");
   const [detalhes, setDetalhes] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -77,8 +78,12 @@ export const AnimalDetailScreen = () => {
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [remedios, setRemedios] = useState<Remedio[]>([]);
-  const [folha, setFolha] = useState<"pesar" | "medicar" | "baixa" | null>(null);
+  const [folha, setFolha] = useState<"pesar" | "medicar" | "baixa" | "lote" | "piquete" | null>(null);
+  const [onde, setOnde] = useState<OndeEsta | null>(null);
+  const { grupos } = useGrupos(propriedadeSelecionada ?? null);
   const [historicoAberto, setHistoricoAberto] = useState(false);
+  const [selectedZootec, setSelectedZootec] = useState<any>(null);
+  const [selectedSanit, setSelectedSanit] = useState<any>(null);
   const [barra, setBarra] = useState<{ chave: string; texto: string; entidade: "pesagens" | "eventos_sanitarios" | "baixa"; idRegistro: string } | null>(null);
 
   const carregarFicha = async () => {
@@ -142,25 +147,46 @@ export const AnimalDetailScreen = () => {
     fetchData();
   };
   
+  // Em qual piquete o lote do animal está. Vem depois da ficha: pode depender da internet.
+  const voltarAoMapa = useRef(false);
+  const idGrupoAnimal: string | null = detalhes?.idGrupo ?? null;
+  useEffect(() => {
+    let vale = true;
+    setOnde(null);
+    if (idGrupoAnimal) {
+      ondeEsta(idGrupoAnimal)
+        .then((o) => {
+          if (!vale) return;
+          setOnde(o);
+          // mudou de grupo a partir do mapa: mostra onde ela está agora
+          if (voltarAoMapa.current && o.piquetes.length > 0) setFolha((f) => f ?? "piquete");
+          voltarAoMapa.current = false;
+        })
+        .catch((err) => console.error("Erro ao buscar o piquete:", err));
+    }
+    return () => { vale = false; };
+  }, [idGrupoAnimal]);
+
+  // A seta "voltar" do Android fecha a folha aberta em vez de sair da ficha.
+  useEffect(() => {
+    if (!folha && !selectedZootec && !selectedSanit) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      voltarAoMapa.current = false;
+      setFolha(null);
+      setSelectedZootec(null);
+      setSelectedSanit(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [folha, selectedZootec, selectedSanit]);
+
   const PAGE_SIZE = 10;
   const [pageZootec, setPageZootec] = useState(1);
   const [totalPagesZootec, setTotalPagesZootec] = useState(1);
   const [pageSanit, setPageSanit] = useState(1); 
   const [totalPagesSanit, setTotalPagesSanit] = useState(1); 
 
-  const [selectedZootec, setSelectedZootec] = useState<any>(null);
-  const [selectedSanit, setSelectedSanit] = useState<any>(null);
   const [isEditingInfo, setIsEditingInfo] = useState(false);
-
-  const [isAddingZootecnico, setIsAddingZootecnico] = useState(false);
-  const [isAddingSanitario, setIsAddingSanitario] = useState(false);
-
-  const isAnyBottomSheetOpen =
-  !!selectedZootec ||
-  !!selectedSanit ||
-  isEditingInfo ||
-  isAddingZootecnico ||
-  isAddingSanitario;
 
   const fetchData = async (
     pageZootecToLoad = pageZootec,
@@ -176,18 +202,8 @@ export const AnimalDetailScreen = () => {
       const sanitResp = await sanitarioService.getHistorico(id, pageSanitToLoad, PAGE_SIZE);
       setTotalPagesSanit(sanitResp.meta?.totalPages ?? 1);
 
-      let loteDoAnimal: any = null;
-      try {
-        const propId = base.idPropriedade ?? base.propriedadeId ?? String(propriedadeSelecionada ?? '');
-        const lotes = await piqueteService.getAll(propId);
-        loteDoAnimal = lotes.find((lote) => lote.idGrupo === base.idGrupo) ?? null;
-      } catch {
-        // sem rede — dados do lote ficam vazios, animal ainda carrega
-      }
-
       setDetalhes({
         ...base,
-        coords: loteDoAnimal ?? [],
         dadosZootecnicos: zootResp.data || [],
         dadosSanitarios: sanitResp.data || [],
       });
@@ -227,104 +243,24 @@ export const AnimalDetailScreen = () => {
 
 
 
-  const handleSaveZootecnico = async (data: any) => {
-    console.log("Salvando alterações do registro Zootec:", data);
-    const { idZootec, ...payload } = data;
-    if (!idZootec) {
-        console.error("ID do registro zootécnico não encontrado.");
-        return;
-    }
-    try {
-        await zootecnicoService.update(idZootec, payload); 
-        setSelectedZootec(null); 
-        await fetchData(pageZootec, pageSanit);
-    } catch (error) {
-        console.error("Erro ao atualizar histórico Zootécnico:", error);
-    }
-  };
-
-  const handleDeleteZootecnico = async (idZootec: any) => {
-    try {
-      if (!idZootec) {
-        console.error("ID do registro zootécnico para exclusão não encontrado.");
-        return;
-      }
-      await zootecnicoService.delete(idZootec); 
-      setSelectedZootec(null); 
-      setPageZootec(1);
-      await fetchData(1, pageSanit); 
-    } catch (error) {
-      console.error("Erro ao excluir histórico Zootécnico:", error);
-    }
-  };
-
-  const handleSaveSanitario = async (data: any) => {
-    console.log("Salvando alterações do registro Sanit:", data);
-
-    const { idSanit, ...payload } = data;
-
-    if (!idSanit) {
-      console.error("ID do registro sanitario não encontrado.");
-      return;
-    }
-
-    try {
-      await sanitarioService.update(idSanit, payload);
-      setSelectedSanit(null);
-      await fetchData(pageSanit, pageZootec);
-    } catch (error) {
-      console.error("Erro ao atualizar histórico Sanitário:", error);
-    }
-  };
-
-  const handleDeleteSanitario = async (id_sanit: any) => {
-    try {
-      if (!id_sanit) {
-        console.error("ID do registro sanitario para exclusão não encontrado.");
-        return;
-      }
-      await sanitarioService.delete(id_sanit); 
-      setSelectedSanit(null); 
-      setPageSanit(1);
-      await fetchData(1, pageZootec); 
-    } catch (error) {
-      console.error("Erro ao excluir histórico sanitario:", error);
-    }
+  // Registro do histórico corrigido ou apagado: fecha a folha e atualiza a ficha e as listas.
+  const aoMudarRegistro = (aviso: string) => {
+    setSelectedZootec(null);
+    setSelectedSanit(null);
+    ToastAndroid.show(aviso, ToastAndroid.SHORT);
+    carregarFicha();
+    fetchData();
   };
 
   const handleSaveInfo = async (id_bufalo: string, dadosAtualizados: any) => {
     try {
       await bufaloService.updateBufalo(id_bufalo, dadosAtualizados); 
       setIsEditingInfo(false); // Fecha o BottomSheet usando o estado da tela
-      await fetchData(); // Recarrega os dados para atualizar a tela
+      await Promise.all([fetchData(), carregarFicha()]);
     } catch (error) {
       console.error("Erro ao salvar informações do animal AQUI:", error);
     }
   };
-
-  const handleAddZootecnico = async (payload: any) => {
-    try {
-        await zootecnicoService.add(id, payload);
-        setIsAddingZootecnico(false);
-        setPageZootec(1);
-        await fetchData(1, pageSanit);
-    } catch (error) {
-        console.error("Erro ao adicionar histórico Zootécnico:", error);
-    }
-  };
-
-  const handleAddSanitario = async (payload: any) => {
-    try {
-        // id_bufalo deve ser incluído no payload para a API Sanitária
-        await sanitarioService.add({ ...payload, id_bufalo: id });
-        setIsAddingSanitario(false);
-        setPageSanit(1);
-        await fetchData(pageZootec, 1);
-    } catch (error) {
-        console.error("Erro ao adicionar histórico Sanitário:", error);
-    }
-  };
-
 
   const PaginationComponent = ({ 
     paginaAtual, 
@@ -374,30 +310,21 @@ export const AnimalDetailScreen = () => {
   }
 
   const tabOptions = [
-    { key: "info", label: t("tabs.info") },
     { key: "zootec", label: t("tabs.zootechnical") },
     { key: "sanit", label: t("tabs.health") },
   ];
-
-  const showAddButton = tab === "zootec" || tab === "sanit";
-
-  const onAddPress = () => {
-      if (tab === "zootec") {
-          setIsAddingZootecnico(true);
-      } else if (tab === "sanit" && propriedadeSelecionada) {
-          setIsAddingSanitario(true);
-      }
-  };
 
   return (
     <View style={styles.container}>
       <View style={{ height: insets.top, backgroundColor: colors.brand.statusBar }} />
       <View style={styles.header}>
-        <View style={{ alignItems: 'center', flexDirection: 'row', alignContent: 'center', marginTop: 10, gap: 40 }}>
+        <View style={{ alignItems: 'center', flexDirection: 'row' }}>
           <TouchableOpacity style={styles.headerButton} onPress={() => navigation.goBack()}>
             <ArrowLeftIcon width={24} height={24} />
           </TouchableOpacity>
-          <Text style={styles.header1Text}>{t("title", { brinco: detalhes?.brinco || 'N/A' })}</Text>
+          <Text style={styles.header1Text} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t("title")}</Text>
+          {/* mesma largura da seta, para o título ficar no centro da tela */}
+          <View style={styles.headerButton} />
         </View>
       </View>
 
@@ -405,27 +332,38 @@ export const AnimalDetailScreen = () => {
         {ficha && (
           <ScrollView
             style={historicoAberto ? styles.topoFixo : styles.topoRolavel}
-            contentContainerStyle={styles.topoConteudo}
+            contentContainerStyle={[styles.topoConteudo, historicoAberto && styles.topoCompacto]}
             refreshControl={!historicoAberto ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
           >
             <TopoFicha
               ficha={ficha}
               agora={new Date()}
-              compacto={historicoAberto}
               onPesar={() => setFolha("pesar")}
               onMedicar={() => setFolha("medicar")}
               onBaixa={darBaixa}
               onReativar={reativar}
             />
-            <TouchableOpacity
-              style={styles.historicoLinha}
-              onPress={() => setHistoricoAberto((a) => !a)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.historicoTxt}>
-                {tr("v2.historicoCompleto")} {historicoAberto ? "⌄" : "›"}
-              </Text>
-            </TouchableOpacity>
+            {historicoAberto ? (
+              <TouchableOpacity
+                style={styles.historicoLinha}
+                onPress={() => setHistoricoAberto(false)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.historicoTxt}>{tr("v2.historicoCompleto")} ⌄</Text>
+              </TouchableOpacity>
+            ) : (
+              <SituacaoAnimal ficha={ficha} agora={new Date()} onHistorico={() => setHistoricoAberto(true)} />
+            )}
+            {!historicoAberto && detalhes && (
+              <InformacoesAnimal
+                detalhes={detalhes}
+                lote={ficha.animal.grupo ?? null}
+                onEditar={() => setIsEditingInfo(true)}
+                onde={onde}
+                onTrocarLote={() => setFolha("lote")}
+                onVerMapa={() => setFolha("piquete")}
+              />
+            )}
           </ScrollView>
         )}
 
@@ -434,7 +372,7 @@ export const AnimalDetailScreen = () => {
           tabs={tabOptions} 
           activeTab={tab}   
           onChange={(key: string) => {
-            if (key === "info" || key === "zootec" || key === "sanit") {
+            if (key === "zootec" || key === "sanit") {
               setTab(key);
             }
           }} 
@@ -442,7 +380,6 @@ export const AnimalDetailScreen = () => {
 
         <View style={styles.cardContainer}>
           
-          {tab === "info" && detalhes && <AnimalInfoCard detalhes={detalhes} onEdit={() => setIsEditingInfo(true)} onRefresh={fetchData} />}
           
           {tab === "zootec" && (
             <FlatList
@@ -494,31 +431,6 @@ export const AnimalDetailScreen = () => {
             
         </View>
         </>)}
-        
-        {/* Renderização do BottomSheet com a correção de boas práticas */}
-        {!!selectedZootec && (
-            <ZootecnicoBottomSheet 
-                // A chave força a remontagem quando um NOVO item é selecionado, 
-                // garantindo que o index={0} seja respeitado na montagem.
-                key={selectedZootec.idZootec}
-                item={selectedZootec} 
-                onClose={() => setSelectedZootec(null)} 
-                onEditSave={handleSaveZootecnico}
-                onDelete={handleDeleteZootecnico}
-            />
-        )}
-        
-        {!!selectedSanit && propriedadeSelecionada &&(
-        <SanitarioBottomSheet 
-              key={selectedSanit.id_sanit}
-              item={selectedSanit} 
-              onClose={() => setSelectedSanit(null)} 
-              onEditSave={handleSaveSanitario}
-              propriedadeId={propriedadeSelecionada}
-              onDelete={handleDeleteSanitario}
-        />    
-        )}
-
       </MainLayout> 
 
         {!!isEditingInfo && detalhes && (
@@ -530,30 +442,65 @@ export const AnimalDetailScreen = () => {
             />
         )}
 
-      {showAddButton && historicoAberto && !isAnyBottomSheetOpen && (
-          <View style={styles.addButtonContainer}>
-              <TouchableOpacity style={styles.floatingButton} onPress={onAddPress}>
-                <Text style={{padding:18}}><Plus width={24} height={24} fill={'black'} /></Text>
-              </TouchableOpacity>
-          </View>
-      )}
-
-          {isAddingZootecnico && (
-            <ZootecnicoAddBottomSheet
-                id_bufalo={id}
-                onClose={() => setIsAddingZootecnico(false)}
-                onAddSave={handleAddZootecnico}
-            />
-        )}
-
         {folha === "pesar" && ficha && propriedadeSelecionada && (
           <FolhaPesar
             animal={ficha.animal}
             propriedadeId={propriedadeSelecionada}
             avisos={avisos}
             config={{ anotar: "pesoEscore", tipoPesagem: "Semanal" }}
+            comOpcoes
             onSalvo={(r) => aoSalvar("pesagens", r.idPesagem, tr("v2.ficha.pesagemSalva"))}
             onFechar={() => setFolha(null)}
+          />
+        )}
+
+        {!!selectedZootec && (
+          <FolhaRegistroPesagem
+            key={selectedZootec.idZootec}
+            item={selectedZootec}
+            bufaloId={id}
+            brinco={detalhes?.brinco ?? ""}
+            onMudou={aoMudarRegistro}
+            onFechar={() => setSelectedZootec(null)}
+          />
+        )}
+
+        {!!selectedSanit && (
+          <FolhaRegistroRemedio
+            key={selectedSanit.idSanit}
+            item={selectedSanit}
+            brinco={detalhes?.brinco ?? ""}
+            remedios={remedios}
+            onMudou={aoMudarRegistro}
+            onFechar={() => setSelectedSanit(null)}
+          />
+        )}
+
+        {folha === "piquete" && ficha && onde && propriedadeSelecionada && (
+          <FolhaPiquete
+            nome={ficha.animal.nome?.trim() || ficha.animal.brinco}
+            brinco={ficha.animal.brinco}
+            lote={ficha.animal.grupo ?? ""}
+            propriedadeId={String(propriedadeSelecionada)}
+            onde={onde}
+            onMudarGrupo={() => { voltarAoMapa.current = true; setFolha("lote"); }}
+            onFechar={() => setFolha(null)}
+          />
+        )}
+
+        {folha === "lote" && ficha && (
+          <FolhaTrocarLote
+            idBufalo={id}
+            nome={ficha.animal.nome ?? ficha.animal.brinco}
+            grupos={grupos}
+            atual={detalhes?.idGrupo ?? null}
+            onMovido={(lote) => {
+              setFolha(null);
+              ToastAndroid.show(tr("v2.info.movido", { lote }), ToastAndroid.SHORT);
+              carregarFicha();
+              fetchData();
+            }}
+            onFechar={() => { voltarAoMapa.current = false; setFolha(null); }}
           />
         )}
 
@@ -568,6 +515,7 @@ export const AnimalDetailScreen = () => {
             remedio={null}
             remedios={remedios}
             pesoAgora={ficha.animal.ultimoPeso}
+            comOpcoes
             avisos={avisos}
             onSalvo={(r) => aoSalvar("eventos_sanitarios", r.idMedicacao, tr("v2.ficha.remedioSalvo"))}
             onFechar={() => setFolha(null)}
@@ -578,14 +526,6 @@ export const AnimalDetailScreen = () => {
           <BarraDesfazer chave={barra.chave} texto={barra.texto} onDesfazer={desfazerUltimo} onSumir={() => setBarra(null)} />
         )}
 
-        {isAddingSanitario && propriedadeSelecionada && (
-            <SanitarioAddBottomSheet
-                id_bufalo={id}
-                propriedadeId={propriedadeSelecionada}
-                onClose={() => setIsAddingSanitario(false)}
-                onAddSave={handleAddSanitario}
-            />
-        )}
     </View>
   );
 };
@@ -609,18 +549,18 @@ const styles = StyleSheet.create({
   topoFixo: { flexGrow: 0 },
   topoRolavel: { flex: 1 },
   topoConteudo: { padding: 16, paddingBottom: 96 },
+  topoCompacto: { paddingBottom: 0 },
   historicoLinha: { minHeight: 48, justifyContent: "center", marginTop: 12 },
   historicoTxt: { fontSize: 15, fontWeight: "800", color: colors.text.accent },
   cardContainer: {
     paddingTop: 16,
-    marginTop: 10,
     flex: 1
   },
   header: {
     height: 60,
     backgroundColor: colors.brand.primary,
     justifyContent: 'center',
-    paddingLeft: 16,
+    paddingHorizontal: 16,
     borderBottomColor: colors.brand.dark,
     borderBottomWidth: 2.5,
     shadowColor: colors.black,
@@ -633,11 +573,11 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   header1Text: {
-    fontSize: 25,
+    flex: 1,
+    fontSize: 21,
     fontWeight: '900',
     textAlign: 'center',
     color: colors.text.accent,
-    marginBottom: 5
   },
   loadingContainer: { 
     flex: 1, 
@@ -662,24 +602,5 @@ const styles = StyleSheet.create({
     marginTop: 12,
     gap: 8,
     marginBottom: 40
-  },
-  addButtonContainer: {
-    position: 'absolute', 
-    bottom: 24, 
-    right: 24, 
-
-  },
-  floatingButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.brand.primary,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 3.84,
-    elevation: 5,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
 });

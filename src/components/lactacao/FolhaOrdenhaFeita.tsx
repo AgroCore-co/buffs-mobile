@@ -1,12 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { colors } from '../../styles/colors';
 import type { LinhaOrdenha } from '../../services/ordenhaListaService';
 import type { EstadoEnvio } from '../../services/pendingOperationsService';
 import { apagarOrdenha } from '../../services/lactacaoService';
-import { normalizarDataHora } from '../../utils/lactacaoRegras';
+import { horaRegistro } from './textos';
 import { formatarLitros } from '../../utils/numero';
 import { EtiquetaBrinco } from './EtiquetaBrinco';
 import { RisquinhoEnvio } from './RisquinhoEnvio';
@@ -32,7 +31,7 @@ export const FolhaOrdenhaFeita: React.FC<Props> = ({ linha, estadoEnvio, onApaga
   const nome = linha.nome ?? linha.brinco;
   const litros = formatarLitros(feita.litros);
   const turno = t(feita.periodo === 'T' ? 'v2.turno.tarde' : 'v2.turno.manha');
-  const hora = dayjs(new Date(normalizarDataHora(feita.dtOrdenha))).format('HH:mm');
+  const hora = horaRegistro(feita.dtOrdenha);
 
   const apagar = async () => {
     if (trava.current) return;
@@ -69,7 +68,7 @@ export const FolhaOrdenhaFeita: React.FC<Props> = ({ linha, estadoEnvio, onApaga
         <View style={s.quemTxt}><Text style={s.nome}>{nome}</Text></View>
       </View>
       <View style={styles.feita}>
-        <Text style={styles.feitaTxt}>{t('v2.feita.quando', { turno, litros, hora })}</Text>
+        <Text style={styles.feitaTxt}>{hora ? t('v2.feita.quando', { turno, litros, hora }) : `${turno}: ${litros}`}</Text>
         <RisquinhoEnvio estado={estadoEnvio} />
       </View>
       {feita.ocorrencia ? (

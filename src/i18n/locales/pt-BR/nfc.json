@@ -12,6 +12,13 @@
   "initError": "Erro de inicialização. Verifique as permissões.",
   "title": "Escaneamento NFC",
   "finish": "Finalizar e Voltar",
+  "off": {
+    "unsupported": "Este celular não lê brincos. Digite a tag.",
+    "title": "NFC desligado",
+    "message": "Para ler o brinco, ligue o NFC nas configurações do celular.",
+    "later": "Agora não",
+    "open": "Abrir configurações"
+  },
   "input": {
     "scanning": "Lendo tag RFID…",
     "scan": "Ler tag RFID",

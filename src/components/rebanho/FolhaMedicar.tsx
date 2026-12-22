@@ -14,7 +14,9 @@ import type { Aviso, LinhaAnimal, Remedio } from '../../services/rebanhoService'
 import { calcularDose, diaDoRetorno, primeiroDiaRetorno, textoConta } from '../../utils/rebanhoRegras';
 import { AvisosAnimal } from './AvisosAnimal';
 import type { PesagemPendente } from './FolhaPesar';
-import { validarDose } from './validacaoManejo';
+import { validarDose, UNIDADES, quandoDoDia } from './validacaoManejo';
+import { LinhaDia } from './LinhaDia';
+import { EscolhaEmLinha } from './EscolhaEmLinha';
 
 type Props = {
   animal: LinhaAnimal;
@@ -28,6 +30,8 @@ type Props = {
   avisos?: Aviso[];
   /** Aviso da lida acima da folha (ex.: "Já registrado nesta lida", "Não está na lista"). */
   nota?: string;
+  /** Na ficha do animal: deixa escolher o dia e, sem dose cadastrada, a unidade. */
+  comOpcoes?: boolean;
   /** Fluxo "medicar junto": a pesagem ainda não gravada; grava as duas com registrarJunto. */
   pesagemPendente?: PesagemPendente;
   onSalvo: (r: { idMedicacao: string; dose: number; idPesagem?: string }) => void;
@@ -41,7 +45,7 @@ const fmt = (n: number) => String(n).replace('.', ',');
 
 /** Medicação de um animal: conta da dose à vista, número já preenchido, "Precisa voltar?". */
 export const FolhaMedicar: React.FC<Props> = ({
-  animal, propriedadeId, remedio, remedios, pesoAgora, avisos, nota, pesagemPendente, onSalvo, onNaoRecebe, onFechar,
+  animal, propriedadeId, remedio, remedios, pesoAgora, avisos, nota, comOpcoes, pesagemPendente, onSalvo, onNaoRecebe, onFechar,
 }) => {
   const { t } = useTranslation('rebanho');
   const [escolhido, setEscolhido] = useState<Remedio | null>(remedio);
@@ -52,6 +56,8 @@ export const FolhaMedicar: React.FC<Props> = ({
     return d == null ? '' : fmt(d);
   });
   const [doenca, setDoenca] = useState('');
+  const [dia, setDia] = useState<string | null>(null);
+  const [unidadeLivre, setUnidadeLivre] = useState<string>('mL');
   const [retorno, setRetorno] = useState<string | null>(null);
   const [pickerAberto, setPickerAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -67,7 +73,7 @@ export const FolhaMedicar: React.FC<Props> = ({
     setErro(null);
   };
 
-  const unidade = escolhido?.regra?.unidade ?? 'mL';
+  const unidade = escolhido?.regra?.unidade ?? unidadeLivre;
   const dose = validarDose(doseTxt);
   const conta = useMemo(
     () => (escolhido?.regra && pesoAgora != null ? textoConta(escolhido.regra, pesoAgora) : null),
@@ -81,7 +87,7 @@ export const FolhaMedicar: React.FC<Props> = ({
     if (!dose.ok) return setErro(t(dose.erro === 'vazio' ? 'v2.erroDose' : 'v2.erroDoseInvalida'));
     trava.current = true;
     setSalvando(true);
-    const quando = new Date();
+    const quando = quandoDoDia(dia, new Date());
     const medicacao = {
       propriedadeId, bufaloId: animal.id, idMedicao: escolhido.id, dosagem: dose.valor, unidade,
       doenca: doenca.trim() || undefined, dtRetorno: retorno, quando,
@@ -158,6 +164,15 @@ export const FolhaMedicar: React.FC<Props> = ({
             </View>
           </View>
 
+          {comOpcoes && <LinhaDia dia={dia} onMudar={setDia} />}
+          {comOpcoes && !escolhido?.regra && (
+            <EscolhaEmLinha
+              rotulo={t('v2.unidade')}
+              opcoes={UNIDADES.map(u => ({ valor: u, texto: t(`v2.lida.unidades.${u}`) }))}
+              atual={unidadeLivre}
+              onMudar={setUnidadeLivre}
+            />
+          )}
           <LinhaOpcional rotulo={t('v2.trocarRemedio')} valor="" onPress={() => { setTrocando(true); setVerTodos(false); }} apagado />
 
           <TouchableOpacity style={[s.botao, salvando && s.botaoOff]} disabled={salvando} onPress={salvar} accessibilityRole="button">

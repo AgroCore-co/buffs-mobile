@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -10,14 +10,20 @@ import { DatePickerModal } from '../DatePickerModal';
 import { useNfcScan } from '../../hooks/useNfcScan';
 import { createBufalo, getBufaloByBrincoAndSexo, getRacas } from '../../services/bufaloService';
 import { registrarPesagem } from '../../services/manejoService';
-import { buscarPorTag, racasMaisUsadas, sugestoesDaMae, type LinhaAnimal } from '../../services/rebanhoService';
-import { BRINCO_MAX, NOME_MAX, nomeParaEnvio, pesagemAoNascer, validarNovo } from './validacaoNovo';
+import { animalDoChip, buscarPorTag, racasMaisUsadas, sugestoesDaMae, type LinhaAnimal } from '../../services/rebanhoService';
+import {
+  BRINCO_MAX, NOME_MAX, ajustarMaturidade, chaveCategoria, erroDoParente, maturidadesDoSexo, nomeParaEnvio, pesagemAoNascer, validarNovo,
+  type Maturidade,
+} from './validacaoNovo';
+import { BotaoLer, CaixaTag } from './BotaoLer';
+import { FolhaLeitura, type ResultadoLeitura } from './FolhaLeitura';
 import { estilosLida as e } from './estilosLida';
 
 type Origem = 'nasceu' | 'comprado';
 type Raca = { idRaca: string; nome: string };
+/** Campo que está pedindo a leitura do brinco. */
+type Alvo = 'tag' | 'mae' | 'pai';
 type Ref = { id: string; brinco: string };
-const MATURIDADES = ['B', 'N', 'V', 'T'] as const;
 const ESCORES = [1, 2, 3, 4, 5];
 
 type Props = {
@@ -29,11 +35,12 @@ type Props = {
 /** Novo animal: "nasceu aqui" (mãe, pai e raça sugeridos) ou "comprado" (tudo escolhido). */
 export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFechar }) => {
   const { t } = useTranslation('rebanho');
-  const { scan } = useNfcScan();
+  const { preparar } = useNfcScan();
+  const [lendo, setLendo] = useState<Alvo | null>(null);
   const [origem, setOrigem] = useState<Origem | null>(null);
   const [brinco, setBrinco] = useState('');
   const [sexo, setSexo] = useState<'M' | 'F' | null>(null);
-  const [maturidade, setMaturidade] = useState<(typeof MATURIDADES)[number]>('B');
+  const [maturidade, setMaturidade] = useState<Maturidade>('B');
   const [nascimento, setNascimento] = useState<string | null>(dayjs().format('YYYY-MM-DD'));
   const [pickerAberto, setPickerAberto] = useState(false);
 
@@ -76,6 +83,18 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
     }
   };
 
+  const escolherSexo = (sx: 'M' | 'F') => {
+    setSexo(sx);
+    setMaturidade(m => ajustarMaturidade(m, sx));
+    setErro(null);
+  };
+
+  // escolheu: a lista recolhe e a raça marcada continua à vista
+  const escolherRaca = (id: string) => {
+    setIdRaca(idRaca === id ? null : id);
+    setTodasRacas(false);
+  };
+
   const buscarMae = async (txt: string) => {
     setMaeTxt(txt);
     setErro(null);
@@ -105,9 +124,29 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
     }
   };
 
-  const lerChip = async () => {
-    const tag = await scan();
-    if (tag) setMicrochip(tag);
+  const abrirLeitura = async (alvo: Alvo) => {
+    Keyboard.dismiss();
+    setErro(null);
+    if (await preparar()) setLendo(alvo);
+  };
+
+  /** No campo da tag guarda o chip do animal novo; em mãe e pai, acha o animal. */
+  const usarChip = async (alvo: Alvo, chip: string): Promise<ResultadoLeitura> => {
+    const animal = await animalDoChip(propriedadeId, chip);
+    if (alvo === 'tag') {
+      if (animal) return { erro: t('v2.leitura.chipUsado', { tag: animal.brinco }) };
+      return { texto: t('v2.leitura.chipLido'), seguir: () => setMicrochip(chip) };
+    }
+    const falha = erroDoParente(animal, alvo === 'mae' ? 'F' : 'M');
+    if (falha || !animal) return { erro: t(`v2.leitura.${falha ?? 'chipSemAnimal'}`) };
+    return {
+      texto: animal.brinco,
+      seguir: () => {
+        if (alvo === 'pai') setBrincoPai(animal.brinco);
+        else if (origem === 'nasceu') escolherMae(animal);
+        else setBrincoMae(animal.brinco);
+      },
+    };
   };
 
   const mensagemErro = (chave: 'brinco' | 'sexo' | 'mae') => t(`v2.novo.erros.${chave}`);
@@ -145,7 +184,7 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
       const payload = {
         nome: nomeParaEnvio(nome, brinco),
         brinco: brinco.trim(),
-        microchip: origem === 'comprado' ? microchip.trim() : '',
+        microchip: microchip.trim(),
         dt_nascimento: nascimento,
         sexo,
         nivel_maturidade: origem === 'nasceu' ? 'B' : maturidade,
@@ -203,10 +242,10 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
     );
   }
 
-  const botao = (txt: string, on: boolean, onPress: () => void, key?: string, estreito?: boolean) => (
+  const botao = (txt: string, on: boolean, onPress: () => void, key?: string, estilo?: ViewStyle) => (
     <TouchableOpacity
       key={key ?? txt}
-      style={[e.escolha, estreito && styles.estreito, on && e.escolhaOn]}
+      style={[e.escolha, estilo, on && e.escolhaOn]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
@@ -222,23 +261,32 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
       </View>
 
       <Text style={e.rotulo}>{t('v2.novo.tag')}</Text>
-      <BottomSheetTextInput
-        style={styles.tag}
-        value={brinco}
-        onChangeText={v => { setBrinco(v); setErro(null); }}
-        placeholder={t('v2.novo.tagDica')}
-        placeholderTextColor={colors.text.placeholder}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={BRINCO_MAX}
-        selectionColor={colors.brand.dark}
-        accessibilityLabel={t('v2.novo.tag')}
-      />
+      <View style={styles.principal}>
+        <BottomSheetTextInput
+          style={[styles.tag, !brinco && styles.tagVazia]}
+          maxFontSizeMultiplier={1.3}
+          value={brinco}
+          onChangeText={v => { setBrinco(v); setErro(null); }}
+          placeholder={t('v2.novo.tagDica')}
+          placeholderTextColor={colors.text.placeholder}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={BRINCO_MAX}
+          selectionColor={colors.brand.dark}
+          accessibilityLabel={t('v2.novo.tag')}
+        />
+        <View style={styles.lerPrincipal}>
+          <BotaoLer onPress={() => abrirLeitura('tag')} />
+        </View>
+      </View>
+      {microchip.trim() ? (
+        <Text style={styles.chipTxt}>{t(brinco.trim() ? 'v2.leitura.chip' : 'v2.leitura.chipDigite', { chip: microchip.trim() })}</Text>
+      ) : null}
 
       <Text style={e.rotulo}>{t('v2.novo.sexo')}</Text>
       <View style={e.linhaBotoes}>
-        {botao(t('v2.novo.femea'), sexo === 'F', () => { setSexo('F'); setErro(null); })}
-        {botao(t('v2.novo.macho'), sexo === 'M', () => { setSexo('M'); setErro(null); })}
+        {botao(t('v2.novo.femea'), sexo === 'F', () => escolherSexo('F'))}
+        {botao(t('v2.novo.macho'), sexo === 'M', () => escolherSexo('M'))}
       </View>
 
       {origem === 'nasceu' && (
@@ -251,15 +299,17 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
             </TouchableOpacity>
           ) : (
             <>
-              <BottomSheetTextInput
-                style={e.input}
-                value={maeTxt}
-                onChangeText={buscarMae}
-                placeholder={t('v2.novo.buscarMae')}
-                placeholderTextColor={colors.text.placeholder}
-                autoCapitalize="characters"
-                autoCorrect={false}
-              />
+              <CaixaTag onLer={() => abrirLeitura('mae')}>
+                <BottomSheetTextInput
+                  style={styles.campoTag}
+                  value={maeTxt}
+                  onChangeText={buscarMae}
+                  placeholder={t('v2.novo.buscarMae')}
+                  placeholderTextColor={colors.text.placeholder}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                />
+              </CaixaTag>
               {maesAchadas.length === 0 && maeTxt.trim() ? <Text style={styles.vazio}>{t('v2.novo.semFemea')}</Text> : null}
               {maesAchadas.slice(0, 5).map(a => (
                 <TouchableOpacity key={a.id} style={[e.opcao, styles.mt]} onPress={() => escolherMae(a)} accessibilityRole="button">
@@ -280,19 +330,26 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
         </>
       )}
 
-      {origem === 'comprado' && (
+      {origem === 'comprado' && sexo && (
         <>
           <Text style={e.rotulo}>{t('v2.novo.maturidade')}</Text>
           <View style={e.linhaBotoes}>
-            {MATURIDADES.map(m => botao(t(`maturity.${m}`), maturidade === m, () => setMaturidade(m), m))}
+            {maturidadesDoSexo(sexo).map(m => botao(t(chaveCategoria(m, sexo)), maturidade === m, () => setMaturidade(m), m))}
           </View>
         </>
       )}
 
-      <Text style={e.rotulo}>{t('v2.novo.raca')}</Text>
+      <View style={styles.tituloRaca}>
+        <Text style={e.rotulo}>{t('v2.novo.raca')}</Text>
+        {todasRacas ? (
+          <TouchableOpacity style={styles.verMenos} onPress={() => setTodasRacas(false)} accessibilityRole="button">
+            <Text style={e.escolhaTxt}>{t('v2.novo.verMenos')}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
       <View style={e.linhaBotoes}>
-        {chips.map(r => botao(r.nome, idRaca === r.idRaca, () => setIdRaca(idRaca === r.idRaca ? null : r.idRaca), r.idRaca))}
-        {!todasRacas && racas.length > chips.length ? botao(t('v2.novo.verTodas'), false, () => setTodasRacas(true), 'todas') : null}
+        {chips.map(r => botao(r.nome, idRaca === r.idRaca, () => escolherRaca(r.idRaca), r.idRaca, styles.raca))}
+        {!todasRacas && racas.length > chips.length ? botao(t('v2.novo.verTodas'), false, () => setTodasRacas(true), 'todas', styles.raca) : null}
       </View>
       {idRaca && !chips.length ? <Text style={styles.vazio}>{racaNome(idRaca)}</Text> : null}
 
@@ -317,6 +374,7 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
         <View style={styles.extras}>
           <RolarAoAbrir />
           <BottomSheetTextInput style={e.input} value={nome} onChangeText={setNome} maxLength={NOME_MAX} placeholder={t('v2.novo.nome')} placeholderTextColor={colors.text.placeholder} />
+          <BottomSheetTextInput style={e.input} value={microchip} onChangeText={setMicrochip} placeholder={t('v2.novo.microchip')} placeholderTextColor={colors.text.placeholder} autoCapitalize="characters" />
           {origem === 'nasceu' ? (
             <>
               <BottomSheetTextInput
@@ -333,7 +391,7 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
                   <Text style={e.opcaoSub}>{t('v2.escore')}</Text>
                   <View style={e.linhaBotoes}>
                     {ESCORES.map(n =>
-                      botao(String(n), escoreNascer === n, () => { setEscoreNascer(escoreNascer === n ? null : n); setErro(null); }, `escore-${n}`, true),
+                      botao(String(n), escoreNascer === n, () => { setEscoreNascer(escoreNascer === n ? null : n); setErro(null); }, `escore-${n}`, styles.estreito),
                     )}
                   </View>
                 </>
@@ -341,14 +399,12 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
             </>
           ) : (
             <>
-              <View style={styles.chip}>
-                <BottomSheetTextInput style={[e.input, e.metade]} value={microchip} onChangeText={setMicrochip} placeholder={t('v2.novo.microchip')} placeholderTextColor={colors.text.placeholder} autoCapitalize="characters" />
-                <TouchableOpacity style={styles.ler} onPress={lerChip} accessibilityRole="button">
-                  <Text style={e.escolhaTxt}>{t('v2.novo.ler')}</Text>
-                </TouchableOpacity>
-              </View>
-              <BottomSheetTextInput style={e.input} value={brincoPai} onChangeText={setBrincoPai} placeholder={t('v2.novo.brincoPai')} placeholderTextColor={colors.text.placeholder} autoCapitalize="characters" />
-              <BottomSheetTextInput style={e.input} value={brincoMae} onChangeText={setBrincoMae} placeholder={t('v2.novo.brincoMae')} placeholderTextColor={colors.text.placeholder} autoCapitalize="characters" />
+              <CaixaTag onLer={() => abrirLeitura('pai')}>
+                <BottomSheetTextInput style={styles.campoTag} value={brincoPai} onChangeText={setBrincoPai} placeholder={t('v2.novo.brincoPai')} placeholderTextColor={colors.text.placeholder} autoCapitalize="characters" />
+              </CaixaTag>
+              <CaixaTag onLer={() => abrirLeitura('mae')}>
+                <BottomSheetTextInput style={styles.campoTag} value={brincoMae} onChangeText={setBrincoMae} placeholder={t('v2.novo.brincoMae')} placeholderTextColor={colors.text.placeholder} autoCapitalize="characters" />
+              </CaixaTag>
             </>
           )}
         </View>
@@ -368,36 +424,43 @@ export const FolhaNovoAnimal: React.FC<Props> = ({ propriedadeId, onSalvo, onFec
         onClose={() => setPickerAberto(false)}
         onSelectDate={iso => setNascimento(dayjs(iso).isAfter(dayjs(), 'day') ? dayjs().format('YYYY-MM-DD') : dayjs(iso).format('YYYY-MM-DD'))}
       />
+      {lendo ? (
+        <FolhaLeitura
+          titulo={t(`v2.leitura.titulo.${lendo}`)}
+          aoLer={chip => usarChip(lendo, chip)}
+          onFechar={() => setLendo(null)}
+        />
+      ) : null}
     </FolhaBase>
   );
 };
 
 const styles = StyleSheet.create({
+  // campo principal da folha: grande, no centro, com a linha amarela e "Ler" dentro
+  principal: { justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: colors.brand.primary },
+  lerPrincipal: { position: 'absolute', right: 0 },
   tag: {
-    minHeight: 64,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.brand.primary,
-    fontSize: 34,
+    height: 64,
+    fontSize: 28,
     fontWeight: '800',
     color: colors.text.accent,
     textAlign: 'center',
-    marginHorizontal: 22,
+    // o mesmo espaço dos dois lados mantém o texto no centro, sem passar por baixo do "Ler"
+    paddingHorizontal: 78,
     paddingVertical: 4,
   },
+  campoTag: { flex: 1, minHeight: 50, fontSize: 18, fontWeight: '700', color: colors.text.accent, paddingHorizontal: 0 },
+  chipTxt: { fontSize: 14, fontWeight: '700', color: colors.text.accent, textAlign: 'center', marginTop: 8 },
+  // a dica é uma frase: no tamanho da tag ela não cabe na tela
+  tagVazia: { fontSize: 17, fontWeight: '600' },
+  // largura conforme o nome da raça, para não quebrar a palavra
+  raca: { flexBasis: 'auto' },
+  // no alto da lista: com muitas raças, o fim dela fica longe
+  tituloRaca: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  verMenos: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
   vazio: { fontSize: 14, color: colors.text.muted, marginTop: 6 },
   mt: { marginTop: 8 },
   // cinco escores cabem numa linha
   estreito: { minWidth: 48 },
   extras: { gap: 8, marginBottom: 6 },
-  chip: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  ler: {
-    minHeight: 48,
-    minWidth: 88,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.border.default,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

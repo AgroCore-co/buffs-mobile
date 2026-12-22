@@ -35,7 +35,7 @@ describe('migração v13', () => {
       expect.arrayContaining(['id', 'propriedadeId', 'idIndustria', 'quantidade', 'resultadoTeste', 'observacao', 'dtColeta', 'dia', 'createdAt']),
     );
     expect(await colunas('pending_operations')).toContain('recordId');
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(15);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
   });
 
   it('v12 → v13 não apaga dados e preenche colunas', async () => {
@@ -72,7 +72,7 @@ describe('migração v13', () => {
     expect((await queryAll(`SELECT id FROM ordenhas`)).length).toBe(4);
     expect((await queryFirst<any>(`SELECT recordId FROM pending_operations WHERE id='p1'`)).recordId).toBe('o1');
     expect((await queryFirst<any>(`SELECT recordId FROM pending_operations WHERE id='p2'`)).recordId).toBeNull();
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(15);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
     expect(await colunas('coletas')).toContain('dia');
   });
 
@@ -88,7 +88,7 @@ describe('migração v13', () => {
 
     const o1 = await queryFirst<any>(`SELECT * FROM ordenhas WHERE id = 'o1'`);
     expect([o1.dia, o1.periodo, o1.qtOrdenha]).toEqual(['2026-12-17', 'M', 8.5]);
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(15);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
     await runMigrations();
   });
 
@@ -116,7 +116,7 @@ describe('migração v13', () => {
     await runMigrations();
     const linhas = await queryAll<any>(`SELECT dia FROM ordenhas ORDER BY id`);
     expect(linhas.map((l) => l.dia)).toEqual(['2026-12-17', '2026-12-17']);
-    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(15);
+    expect((await queryFirst<any>('PRAGMA user_version'))?.user_version).toBe(16);
   });
 
   it('preenche mais linhas que um bloco de leitura', async () => {

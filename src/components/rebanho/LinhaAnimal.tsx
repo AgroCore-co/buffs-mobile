@@ -6,6 +6,7 @@ import { diaLocal } from '../../utils/lactacaoRegras';
 import type { LinhaAnimal as Animal } from '../../services/rebanhoService';
 import { EtiquetaBrinco } from '../lactacao/EtiquetaBrinco';
 import type { Situacao } from '../../services/ordenhaListaService';
+import { chaveCategoria } from './validacaoNovo';
 
 type Props = {
   animal: Animal;
@@ -25,9 +26,7 @@ export const LinhaAnimal: React.FC<Props> = ({ animal, onPress, situacao = 'neut
   const { t } = useTranslation('rebanho');
   const nome = animal.nome?.trim() || animal.brinco;
   const categoria = animal.maturidade
-    ? animal.maturidade === 'B' && animal.sexo === 'F'
-      ? t('v2.bezerra')
-      : t(`maturity.${animal.maturidade}` as "maturity.V")
+    ? t(chaveCategoria(animal.maturidade, animal.sexo))
     : null;
   const peso =
     animal.ultimoPeso != null && animal.dtUltimoPeso

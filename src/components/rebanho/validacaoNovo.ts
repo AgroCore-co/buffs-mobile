@@ -7,6 +7,32 @@ export type DadosNovo = {
   origem: 'nasceu' | 'comprado';
   maeId?: string | null;
 };
+export type Maturidade = 'B' | 'N' | 'V' | 'T';
+
+/** Maturidades que servem para o sexo (mesma regra do servidor): só fêmea é vaca, só macho é touro. */
+export const maturidadesDoSexo = (sexo: 'M' | 'F'): Maturidade[] => (sexo === 'F' ? ['B', 'N', 'V'] : ['B', 'N', 'T']);
+
+/** Ao trocar o sexo, adulto continua adulto: vaca vira touro e vice-versa. */
+export const ajustarMaturidade = (m: Maturidade, sexo: 'M' | 'F'): Maturidade =>
+  maturidadesDoSexo(sexo).includes(m) ? m : sexo === 'F' ? 'V' : 'T';
+
+/** Chave do texto da categoria, com o gênero certo (bezerra/bezerro, novilha/novilho). */
+export const chaveCategoria = (maturidade: string, sexo: string | null | undefined) => {
+  if (maturidade === 'B' && sexo === 'F') return 'v2.bezerra' as const;
+  if (maturidade === 'N' && sexo === 'M') return 'v2.novilho' as const;
+  return `maturity.${maturidade}` as 'maturity.V';
+};
+
+/** O chip lido serve como mãe (F) ou pai (M)? Só animal ativo e do sexo certo. */
+export const erroDoParente = (
+  animal: { sexo: string | null; ativo: boolean } | null,
+  sexo: 'M' | 'F',
+): 'chipSemAnimal' | 'chipNaoFemea' | 'chipNaoMacho' | null => {
+  if (!animal || !animal.ativo) return 'chipSemAnimal';
+  if (animal.sexo !== sexo) return sexo === 'F' ? 'chipNaoFemea' : 'chipNaoMacho';
+  return null;
+};
+
 export const BRINCO_MAX = 10;
 /** bufalo.nome é varchar(20) e obrigatório no servidor. */
 export const NOME_MAX = 20;
