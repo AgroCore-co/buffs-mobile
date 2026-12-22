@@ -6,6 +6,8 @@ export const colors = {
     dark: "#F2B84D",
     static: "#F59E0B",
     warningFade: "#fae39d4b",
+    /** Faixa da barra de status (hora e notificações) acima do topo amarelo. */
+    statusBar: "#FFE3A8",
   },
 
   // === TEXTO ===
@@ -29,6 +31,7 @@ export const colors = {
     section: "#F7F8FA",
     input: "#F3F4F6",
     subtle: "#F5F5F5",
+    toast: "#2b2b2b",
   },
 
   // === BORDAS ===
@@ -56,6 +59,20 @@ export const colors = {
     warningText: "#B45309",
     warningDark: "#78350F",
     pendingBg: "#fae39dff",
+  },
+
+  // === SITUAÇÃO DA LACTAÇÃO ===
+  situacao: {
+    falta: "#d97706",
+    feita: "#2e8b3d",
+    atencao: "#c62828",
+  },
+
+  // === ENVIO (SINCRONIZAÇÃO) ===
+  envio: {
+    enviado: "#2563EB",
+    falhou: "#c62828",
+    pendente: "#6B7280",
   },
 
   // === OVERLAY ===

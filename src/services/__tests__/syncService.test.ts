@@ -221,3 +221,22 @@ describe('syncService — pullMaterialGenetico', () => {
     expect(insertCalls.length).toBeGreaterThan(0);
   });
 });
+
+test('push: DELETE com 404 conta como enviado (o registro nunca existiu no servidor)', async () => {
+  const opDelete = { id: 'op-del', operation: 'DELETE', entity: 'ordenhas', endpoint: '/ordenhas/o1', method: 'DELETE', payload: '{"id":"o1"}', retryCount: 0 };
+  const opUpdate = { id: 'op-upd', operation: 'UPDATE', entity: 'bufalos', endpoint: '/bufalos/b1', method: 'PATCH', payload: '{"id":"b1"}', retryCount: 0 };
+  mockGetPending.mockResolvedValue([opDelete, opUpdate]);
+  const nao = Object.assign(new Error('Not Found'), { status: 404 });
+  mockApiFetch.mockRejectedValueOnce(nao).mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+  mockIncrementRetry.mockResolvedValue(undefined);
+  mockMarkSynced.mockResolvedValue(undefined);
+  mockExecute.mockResolvedValue(undefined);
+
+  await (syncService as any).push();
+
+  expect(mockMarkSynced).toHaveBeenCalledWith('op-del');
+  expect(mockIncrementRetry).not.toHaveBeenCalledWith('op-del', expect.anything());
+  // 404 em UPDATE continua sendo erro
+  expect(mockIncrementRetry).toHaveBeenCalledWith('op-upd', 'Not Found');
+  expect(mockMarkSynced).not.toHaveBeenCalledWith('op-upd');
+});

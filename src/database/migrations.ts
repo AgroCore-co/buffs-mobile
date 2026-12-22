@@ -1,7 +1,9 @@
 import { CREATE_TABLES_SQL } from './schema';
-import { execute, queryFirst } from './db';
+import { execute, queryAll, queryFirst } from './db';
+import { diaLocal, normalizarDataHora } from '../utils/lactacaoRegras';
 
-const CURRENT_VERSION = 12;
+const CURRENT_VERSION = 13;
+const TAMANHO_BLOCO_V13 = 500;
 
 const LEGACY_TABLES = [
   'bufalos', 'ciclos_lactacao', 'grupos', 'racas',
@@ -79,7 +81,104 @@ export async function runMigrations(): Promise<void> {
         `CREATE INDEX IF NOT EXISTS idx_dash_prod_prop ON dashboard_producao_mensal(propriedadeId)`,
       );
     }
+    if (version < 13) {
+      await migrarV13();
+    }
   }
 
   await execute(`PRAGMA user_version = ${CURRENT_VERSION}`);
+}
+
+const parseJson = (texto: unknown): any => {
+  try {
+    const v = JSON.parse(String(texto));
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+};
+
+// v13 — colunas de ordenha, coletas locais e recordId na fila. Nunca apaga dados.
+async function migrarV13(): Promise<void> {
+  // Idempotente: uma execução anterior pode ter parado no meio (user_version ainda 12).
+  const addColuna = async (tabela: string, nome: string, tipo: string) => {
+    const cols = await queryAll<{ name: string }>(`PRAGMA table_info(${tabela})`);
+    if (!cols.some((c) => c.name === nome)) {
+      await execute(`ALTER TABLE ${tabela} ADD COLUMN ${nome} ${tipo}`);
+    }
+  };
+  for (const [nome, tipo] of [['dtOrdenha', 'TEXT'], ['dia', 'TEXT'], ['periodo', 'TEXT'], ['qtOrdenha', 'REAL']]) {
+    await addColuna('ordenhas', nome, tipo);
+  }
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_ordenhas_turno ON ordenhas(idCicloLactacao, dia, periodo)`,
+  );
+  await execute(`CREATE TABLE IF NOT EXISTS coletas (
+    id             TEXT PRIMARY KEY,
+    propriedadeId  TEXT NOT NULL,
+    idIndustria    TEXT NOT NULL,
+    quantidade     REAL NOT NULL,
+    resultadoTeste INTEGER NOT NULL,
+    observacao     TEXT,
+    dtColeta       TEXT NOT NULL,
+    dia            TEXT NOT NULL,
+    createdAt      TEXT NOT NULL
+  )`);
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_coletas_prop_dia ON coletas(propriedadeId, dia)`,
+  );
+  await addColuna('pending_operations', 'recordId', 'TEXT');
+  await execute(
+    `CREATE INDEX IF NOT EXISTS idx_pending_record ON pending_operations(recordId)`,
+  );
+
+  // Preenche as colunas novas numa transação só (uma UPDATE por linha em autocommit é lenta
+  // num aparelho com muitas ordenhas) e lendo por blocos de rowid. Se falhar, desfaz tudo e
+  // repassa o erro: user_version fica em 12 e a próxima abertura roda de novo.
+  await execute('BEGIN');
+  try {
+    let ultimoRowid = -1;
+    for (;;) {
+      const bloco = await queryAll<{ rid: number; id: string; _raw: string }>(
+        'SELECT rowid AS rid, id, _raw FROM ordenhas WHERE rowid > ? ORDER BY rowid LIMIT ?',
+        [ultimoRowid, TAMANHO_BLOCO_V13],
+      );
+      if (!bloco.length) break;
+      for (const o of bloco) {
+        const raw = parseJson(o._raw);
+        let dtOrdenha: string | null = null;
+        let dia: string | null = null;
+        if (typeof raw.dtOrdenha === 'string' && raw.dtOrdenha) {
+          const d = diaLocal(raw.dtOrdenha);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+            dtOrdenha = normalizarDataHora(raw.dtOrdenha);
+            dia = d;
+          }
+        }
+        const qt = raw.qtOrdenha == null || raw.qtOrdenha === '' ? NaN : Number(raw.qtOrdenha);
+        await execute(
+          'UPDATE ordenhas SET dtOrdenha = ?, dia = ?, periodo = ?, qtOrdenha = ? WHERE id = ?',
+          [dtOrdenha, dia, raw.periodo ?? null, Number.isFinite(qt) ? qt : null, o.id],
+        );
+      }
+      ultimoRowid = bloco[bloco.length - 1].rid;
+    }
+
+    const ops = await queryAll<{ id: string; payload: string }>(
+      'SELECT id, payload FROM pending_operations',
+    );
+    for (const op of ops) {
+      const recordId = parseJson(op.payload).id;
+      if (recordId != null) {
+        await execute('UPDATE pending_operations SET recordId = ? WHERE id = ?', [
+          String(recordId),
+          op.id,
+        ]);
+      }
+    }
+    await execute('COMMIT');
+  } catch (e) {
+    await execute('ROLLBACK').catch(() => undefined);
+    throw e;
+  }
 }

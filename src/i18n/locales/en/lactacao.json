@@ -1,107 +1,185 @@
 {
-  "header": "LACTATION",
-  "updating": "Updating lactation...",
-  "empty": "No records found",
-  "notAvailable": "N/A",
-  "fab": {
-    "updateStock": "Update Stock",
-    "registerCollection": "Register Collection"
-  },
-  "dash": {
-    "title": "Milk Production",
-    "subtitle": "Lactation overview",
-    "totalProduced": "Total produced",
-    "lactatingCows": "Lactating cows",
-    "inProduction": "in production",
-    "updatedAt": "Updated on {{date}}"
-  },
-  "card": {
-    "noName": "No name",
-    "tag": "Tag No. {{brinco}}",
-    "statusLactating": "Lactating",
-    "statusDry": "Dry",
-    "breedLabel": "Breed:",
-    "cycleLabel": "Cycle:",
-    "daysLabel": "Lactation Days:",
-    "endLactation": "End lactation"
-  },
-  "confirmDry": {
-    "title": "Confirm Drying",
-    "message": "Mark {{nome}} as dry?",
-    "confirm": "Yes, Dry off",
-    "cancel": "Cancel"
-  },
-  "forms": {
-    "shared": {
-      "saving": "Saving...",
-      "alertError": "Error",
-      "alertSuccess": "Success",
-      "notesLabel": "Notes (Optional)",
-      "notesPlaceholder": "Enter notes (optional)",
-      "noProperty": "Property ID not found."
-    },
-    "estoque": {
-      "title": "Update Milk Stock",
-      "section": "Stock Details",
-      "quantityLabel": "Milk Quantity (Liters)",
-      "quantityPlaceholder": "Enter the milk quantity in stock",
-      "dateLabel": "Record Date:",
-      "submit": "Save to Stock",
-      "toast": {
-        "noUser": "User ID not found. Please log in again.",
-        "invalidQuantity": "Enter a valid stock quantity.",
-        "success": "Stock recorded successfully!",
-        "error": "Could not record the stock."
-      }
-    },
-    "coleta": {
-      "title": "Collection Record",
-      "section": "Collection Data",
-      "industryLabel": "Industry:",
-      "industrySelectTitle": "Select Industry",
-      "industryPlaceholder": "Select an industry",
-      "quantityLabel": "Collected Quantity (L)",
-      "quantityPlaceholder": "Enter the collected quantity (L)",
-      "dateLabel": "Collection Date:",
-      "testLabel": "Test Result:",
-      "approved": "Approved",
-      "rejected": "Rejected",
-      "submit": "Register Collection",
-      "toast": {
-        "noIndustry": "Select the industry.",
-        "invalidQuantity": "Enter a valid collected quantity.",
-        "noTestResult": "Enter the test result.",
-        "success": "Collection recorded successfully!",
-        "error": "Could not record the collection."
-      }
-    },
-    "lactacao": {
-      "title": "New Lactation Record",
-      "tagLabel": "BUFFALO TAG:",
-      "section": "Milking Details",
-      "quantityLabel": "Milking Quantity (L)",
-      "quantityPlaceholder": "Enter the milked quantity",
-      "periodLabel": "Period:",
-      "morning": "Morning",
-      "afternoon": "Afternoon",
-      "dateLabel": "Milking Date:",
-      "occurrenceLabel": "Occurrence (Optional)",
-      "occurrencePlaceholder": "Enter a note",
-      "submit": "Register Lactation",
-      "toast": {
-        "invalidQuantity": "Enter a valid milking quantity.",
-        "noPeriod": "Select the milking period.",
-        "noBuffalo": "Buffalo ID not found.",
-        "noCycle": "Lactation cycle not found. Try reloading the screen.",
-        "success": "Lactation recorded successfully!",
-        "error": "Could not record the lactation."
-      }
-    }
-  },
   "table": {
     "tag": "Tag",
     "name": "Name",
     "breed": "Breed",
     "seeMore": "See More"
+  },
+  "v2": {
+    "turno": {
+      "manha": "Morning",
+      "tarde": "Afternoon"
+    },
+    "filtro": {
+      "falta": "To do",
+      "feitas": "Done",
+      "pertoDeSecar": "Close to drying",
+      "secas": "Dry"
+    },
+    "quando": {
+      "hojeM": "This morning",
+      "hojeT": "This afternoon",
+      "ontemM": "Yesterday morning",
+      "ontemT": "Yesterday afternoon",
+      "dataM": "{{data}} morning",
+      "dataT": "{{data}} afternoon"
+    },
+    "linha": {
+      "ultima": "{{quando}}: {{litros}}",
+      "semOrdenha": "No milking yet",
+      "secarAte": "Dry off by {{data}}",
+      "secouCom_one": "Dried off at {{count}} day",
+      "secouCom_other": "Dried off at {{count}} days",
+      "secouSemDias": "Dried off",
+      "dias_one": "{{count}} day",
+      "dias_other": "{{count}} days",
+      "feita": "{{turno}}: {{litros}}",
+      "direitaFeita": "{{litros}} · {{hora}}"
+    },
+    "resumo": {
+      "turnoManha": "This morning",
+      "turnoTarde": "This afternoon",
+      "feitasDe": "{{feitas}} of {{total}}",
+      "tanque": "In the tank",
+      "coleta": "Pickup: {{industria}} · {{litros}}"
+    },
+    "envio": {
+      "pendente": "Saved on the phone, not sent yet",
+      "enviado": "Already in the system",
+      "falhou": "Not sent. Tap to try again"
+    },
+    "desfazer": {
+      "acao": "UNDO"
+    },
+    "botaoMais": {
+      "abrir": "Open options",
+      "fechar": "Close options"
+    },
+    "folha": {
+      "parto": "Calving {{n}}",
+      "diasLact_one": "{{count}} day",
+      "diasLact_other": "{{count}} days",
+      "media": "average {{litros}} per milking",
+      "litrosUn": "L",
+      "dica": "You can use a comma",
+      "dia": "Day",
+      "hoje": "Today",
+      "diferente": "Anything different?",
+      "escrever": "Write",
+      "ocorrenciaPlaceholder": "What happened?",
+      "salvar": "Save",
+      "salvarLitros": "Save {{litros}}",
+      "salvando": "Saving...",
+      "secarEsta": "Dry off this buffalo",
+      "erro": {
+        "numeroInvalido": "Write numbers only. Example: 8.5",
+        "zero": "The number must be greater than zero",
+        "ocorrenciaLonga": "Write 50 letters at most",
+        "falhou": "Could not save. Try again"
+      },
+      "estranho": {
+        "pergunta": "{{litros}}? {{nome}} usually gives {{media}}",
+        "sim": "Yes, save",
+        "corrigir": "Fix it"
+      }
+    },
+    "feita": {
+      "quando": "{{turno}}: {{litros}} at {{hora}}",
+      "ocorrencia": "Anything different: {{texto}}",
+      "apagar": "Delete this milking",
+      "erro": "Could not delete. Try again",
+      "apagarTitulo": "Delete {{litros}} from {{nome}}?",
+      "apagarTexto": "The milking leaves the done list and {{nome}} goes back to \"To do\". You can record it again.",
+      "apagarSim": "Yes, delete"
+    },
+    "confirmar": {
+      "voltar": "Go back",
+      "aguarde": "Wait..."
+    },
+    "secar": {
+      "titulo": "Dry off {{nome}}?",
+      "texto": "She leaves the milking list and moves to \"Dry\". Today's date is saved as the drying-off day.",
+      "sim": "Yes, dry off",
+      "erro": "Could not dry off. Try again",
+      "dias_one": "{{count}} day of lactation",
+      "dias_other": "{{count}} days of lactation"
+    },
+    "seca": {
+      "parto": "Calving",
+      "secagem": "Drying off",
+      "secouCom_one": "Dried off at {{count}} day",
+      "secouCom_other": "Dried off at {{count}} days",
+      "semData": "No date"
+    },
+    "tanque": {
+      "titulo": "Milk in the tank",
+      "ultimo": "Last: {{litros}}, {{quando}}",
+      "dica": "How much is there now",
+      "salvar": "Save",
+      "salvarLitros": "Save {{litros}}",
+      "erro": {
+        "numeroInvalido": "Type numbers only. Example: 410",
+        "zero": "The number must be greater than zero",
+        "obsLonga": "Write at most 50 letters",
+        "falhou": "Could not save. Try again",
+        "semUsuario": "Sign in again to save"
+      }
+    },
+    "coleta": {
+      "titulo": "Dairy pickup",
+      "maisUsados": "Most used",
+      "verTodos": "See all {{count}} dairies",
+      "dica": "How much the truck took",
+      "passou": "Passed",
+      "naoPassou": "Did not pass",
+      "salvar": "Save pickup",
+      "erro": {
+        "numeroInvalido": "Type numbers only. Example: 400",
+        "zero": "The number must be greater than zero",
+        "obsLonga": "Write at most 50 letters",
+        "semLaticinio": "Choose the dairy",
+        "semTeste": "Say if the milk passed the test",
+        "falhou": "Could not save. Try again"
+      }
+    },
+    "laticinio": {
+      "titulo": "Choose dairy",
+      "buscar": "Search by name",
+      "maisUsados": "Most used",
+      "todos": "All, A to Z",
+      "ultima": "last pickup: {{data}}",
+      "nunca": "never picked up",
+      "nenhum": "No dairy with that name",
+      "voltar": "Back"
+    },
+    "ontem": "yesterday",
+    "hojeAs": "today at {{hora}}",
+    "ontemAs": "yesterday at {{hora}}",
+    "dataAs": "{{data}} at {{hora}}",
+    "titulo": "Lactation",
+    "hoje": "today",
+    "busca": {
+      "abrir": "Search buffalo",
+      "fechar": "Close search",
+      "placeholder": "Tag or name"
+    },
+    "lista": {
+      "proxima": "Next: {{nome}}",
+      "toqueAnotar": "Tap to record",
+      "feitasAgora": "Just milked",
+      "verTodasFeitas": "See all milked",
+      "todasManha": "All milked this morning",
+      "todasTarde": "All milked this afternoon",
+      "fim": "End of list",
+      "vazia": "No buffalo here",
+      "buscaVazia": "No buffalo with that tag or name"
+    },
+    "salvos": "{{nome}}: {{litros}} saved",
+    "desfazerErro": "Could not undo. Open the buffalo in \"Milked\" to delete it",
+    "maisItens": {
+      "tanque": "Tank milk",
+      "coleta": "Dairy pickup"
+    },
+    "laticinioSemNome": "Dairy"
   }
 }

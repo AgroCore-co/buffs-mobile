@@ -1,107 +1,185 @@
 {
-  "header": "LACTAÇÃO",
-  "updating": "Atualizando lactação...",
-  "empty": "Nenhum registro encontrado",
-  "notAvailable": "N/D",
-  "fab": {
-    "updateStock": "Atualizar Estoque",
-    "registerCollection": "Registrar Coleta"
-  },
-  "dash": {
-    "title": "Produção de Leite",
-    "subtitle": "Resumo geral da lactação",
-    "totalProduced": "Total produzido",
-    "lactatingCows": "Vacas lactando",
-    "inProduction": "em produção",
-    "updatedAt": "Atualizado em {{date}}"
-  },
-  "card": {
-    "noName": "Sem nome",
-    "tag": "Brinco Nº {{brinco}}",
-    "statusLactating": "Em Lactação",
-    "statusDry": "Seca",
-    "breedLabel": "Raça:",
-    "cycleLabel": "Ciclo:",
-    "daysLabel": "Dias Lactação:",
-    "endLactation": "Encerrar lactação"
-  },
-  "confirmDry": {
-    "title": "Confirmar Secagem",
-    "message": "Deseja marcar {{nome}} como seca?",
-    "confirm": "Sim, Secar",
-    "cancel": "Cancelar"
-  },
-  "forms": {
-    "shared": {
-      "saving": "Salvando...",
-      "alertError": "Erro",
-      "alertSuccess": "Sucesso",
-      "notesLabel": "Observações (Opcional)",
-      "notesPlaceholder": "Digite as observações (opcional)",
-      "noProperty": "ID da propriedade não encontrado."
-    },
-    "estoque": {
-      "title": "Atualizar Estoque de Leite",
-      "section": "Detalhes do Estoque",
-      "quantityLabel": "Quantidade de Leite (Litros)",
-      "quantityPlaceholder": "Digite a quantidade de leite no estoque",
-      "dateLabel": "Data Registro:",
-      "submit": "Salvar no Estoque",
-      "toast": {
-        "noUser": "ID do usuário não encontrado. Faça login novamente.",
-        "invalidQuantity": "Informe uma quantidade de estoque válida.",
-        "success": "Estoque registrado com sucesso!",
-        "error": "Não foi possível registrar o estoque."
-      }
-    },
-    "coleta": {
-      "title": "Registro de Coleta",
-      "section": "Dados da Coleta",
-      "industryLabel": "Indústria:",
-      "industrySelectTitle": "Selecionar Industria",
-      "industryPlaceholder": "Selecione uma indústria",
-      "quantityLabel": "Quantidade Coletada (L)",
-      "quantityPlaceholder": "Digite a quantidade coletada (L)",
-      "dateLabel": "Data Coleta:",
-      "testLabel": "Resultado do Teste:",
-      "approved": "Aprovado",
-      "rejected": "Reprovado",
-      "submit": "Registrar Coleta",
-      "toast": {
-        "noIndustry": "Selecione a indústria.",
-        "invalidQuantity": "Informe uma quantidade coletada válida.",
-        "noTestResult": "Informe o resultado do teste.",
-        "success": "Coleta registrada com sucesso!",
-        "error": "Não foi possível registrar a coleta."
-      }
-    },
-    "lactacao": {
-      "title": "Novo Registro de Lactação",
-      "tagLabel": "BRINCO BÚFALA:",
-      "section": "Detalhes da Ordenha",
-      "quantityLabel": "Quantidade de Ordenha (L)",
-      "quantityPlaceholder": "Digite a quantidade ordenhada",
-      "periodLabel": "Período:",
-      "morning": "Manhã",
-      "afternoon": "Tarde",
-      "dateLabel": "Data Ordenha:",
-      "occurrenceLabel": "Ocorrência (Opcional)",
-      "occurrencePlaceholder": "Digite alguma observação",
-      "submit": "Registrar Lactação",
-      "toast": {
-        "invalidQuantity": "Informe uma quantidade de ordenha válida.",
-        "noPeriod": "Selecione o período da ordenha.",
-        "noBuffalo": "ID da búfala não encontrado.",
-        "noCycle": "Ciclo de lactação não encontrado. Tente recarregar a tela.",
-        "success": "Lactação registrada com sucesso!",
-        "error": "Não foi possível registrar a lactação."
-      }
-    }
-  },
   "table": {
     "tag": "Brinco",
     "name": "Nome",
     "breed": "Raça",
     "seeMore": "Ver Mais"
+  },
+  "v2": {
+    "turno": {
+      "manha": "Manhã",
+      "tarde": "Tarde"
+    },
+    "filtro": {
+      "falta": "Falta",
+      "feitas": "Feitas",
+      "pertoDeSecar": "Perto de secar",
+      "secas": "Secas"
+    },
+    "quando": {
+      "hojeM": "Hoje de manhã",
+      "hojeT": "Hoje à tarde",
+      "ontemM": "Ontem de manhã",
+      "ontemT": "Ontem à tarde",
+      "dataM": "{{data}} de manhã",
+      "dataT": "{{data}} à tarde"
+    },
+    "linha": {
+      "ultima": "{{quando}}: {{litros}}",
+      "semOrdenha": "Ainda sem ordenha",
+      "secarAte": "Secar até {{data}}",
+      "secouCom_one": "Secou com {{count}} dia",
+      "secouCom_other": "Secou com {{count}} dias",
+      "secouSemDias": "Secou",
+      "dias_one": "{{count}} dia",
+      "dias_other": "{{count}} dias",
+      "feita": "{{turno}}: {{litros}}",
+      "direitaFeita": "{{litros}} · {{hora}}"
+    },
+    "resumo": {
+      "turnoManha": "Manhã de hoje",
+      "turnoTarde": "Tarde de hoje",
+      "feitasDe": "{{feitas}} de {{total}}",
+      "tanque": "No tanque",
+      "coleta": "Coleta: {{industria}} · {{litros}}"
+    },
+    "envio": {
+      "pendente": "Salvo no celular, ainda não enviado",
+      "enviado": "Já está no sistema",
+      "falhou": "Não foi enviado. Toque para tentar de novo"
+    },
+    "desfazer": {
+      "acao": "DESFAZER"
+    },
+    "botaoMais": {
+      "abrir": "Abrir opções",
+      "fechar": "Fechar opções"
+    },
+    "folha": {
+      "parto": "{{n}}º parto",
+      "diasLact_one": "{{count}} dia",
+      "diasLact_other": "{{count}} dias",
+      "media": "média {{litros}} por ordenha",
+      "litrosUn": "L",
+      "dica": "Pode usar vírgula",
+      "dia": "Dia",
+      "hoje": "Hoje",
+      "diferente": "Algo diferente?",
+      "escrever": "Escrever",
+      "ocorrenciaPlaceholder": "O que aconteceu?",
+      "salvar": "Salvar",
+      "salvarLitros": "Salvar {{litros}}",
+      "salvando": "Salvando...",
+      "secarEsta": "Secar esta búfala",
+      "erro": {
+        "numeroInvalido": "Escreva só números. Exemplo: 8,5",
+        "zero": "O número precisa ser maior que zero",
+        "ocorrenciaLonga": "Escreva no máximo 50 letras",
+        "falhou": "Não deu para salvar. Tente de novo"
+      },
+      "estranho": {
+        "pergunta": "{{litros}}? {{nome}} costuma dar {{media}}",
+        "sim": "Sim, salvar",
+        "corrigir": "Corrigir"
+      }
+    },
+    "feita": {
+      "quando": "{{turno}}: {{litros}} às {{hora}}",
+      "ocorrencia": "Algo diferente: {{texto}}",
+      "apagar": "Apagar esta ordenha",
+      "erro": "Não deu para apagar. Tente de novo",
+      "apagarTitulo": "Apagar {{litros}} da {{nome}}?",
+      "apagarTexto": "A ordenha some da lista de feitas e {{nome}} volta para \"Falta\". Depois dá para anotar de novo.",
+      "apagarSim": "Sim, apagar"
+    },
+    "confirmar": {
+      "voltar": "Voltar",
+      "aguarde": "Aguarde..."
+    },
+    "secar": {
+      "titulo": "Secar a {{nome}}?",
+      "texto": "Ela sai da lista da ordenha e passa para \"Secas\". A data de hoje fica como dia da secagem.",
+      "sim": "Sim, secar",
+      "erro": "Não deu para secar. Tente de novo",
+      "dias_one": "{{count}} dia de lactação",
+      "dias_other": "{{count}} dias de lactação"
+    },
+    "seca": {
+      "parto": "Parto",
+      "secagem": "Secagem",
+      "secouCom_one": "Secou com {{count}} dia",
+      "secouCom_other": "Secou com {{count}} dias",
+      "semData": "Sem data"
+    },
+    "tanque": {
+      "titulo": "Leite no tanque",
+      "ultimo": "Último: {{litros}}, {{quando}}",
+      "dica": "Quanto tem agora",
+      "salvar": "Salvar",
+      "salvarLitros": "Salvar {{litros}}",
+      "erro": {
+        "numeroInvalido": "Escreva só números. Exemplo: 410",
+        "zero": "O número precisa ser maior que zero",
+        "obsLonga": "Escreva no máximo 50 letras",
+        "falhou": "Não deu para salvar. Tente de novo",
+        "semUsuario": "Entre no app de novo para salvar"
+      }
+    },
+    "coleta": {
+      "titulo": "Coleta do laticínio",
+      "maisUsados": "Mais usados",
+      "verTodos": "Ver todos os {{count}} laticínios",
+      "dica": "Quanto o caminhão levou",
+      "passou": "Passou",
+      "naoPassou": "Não passou",
+      "salvar": "Salvar coleta",
+      "erro": {
+        "numeroInvalido": "Escreva só números. Exemplo: 400",
+        "zero": "O número precisa ser maior que zero",
+        "obsLonga": "Escreva no máximo 50 letras",
+        "semLaticinio": "Escolha o laticínio",
+        "semTeste": "Diga se o leite passou no teste",
+        "falhou": "Não deu para salvar. Tente de novo"
+      }
+    },
+    "laticinio": {
+      "titulo": "Escolher laticínio",
+      "buscar": "Buscar pelo nome",
+      "maisUsados": "Mais usados",
+      "todos": "Todos, de A a Z",
+      "ultima": "última coleta: {{data}}",
+      "nunca": "nunca coletou",
+      "nenhum": "Nenhum laticínio com esse nome",
+      "voltar": "Voltar"
+    },
+    "ontem": "ontem",
+    "hojeAs": "hoje às {{hora}}",
+    "ontemAs": "ontem às {{hora}}",
+    "dataAs": "{{data}} às {{hora}}",
+    "titulo": "Lactação",
+    "hoje": "hoje",
+    "busca": {
+      "abrir": "Buscar búfala",
+      "fechar": "Fechar busca",
+      "placeholder": "Brinco ou nome"
+    },
+    "lista": {
+      "proxima": "Próxima: {{nome}}",
+      "toqueAnotar": "Toque para anotar",
+      "feitasAgora": "Feitas agora",
+      "verTodasFeitas": "Ver todas as feitas",
+      "todasManha": "Todas ordenhadas nesta manhã",
+      "todasTarde": "Todas ordenhadas nesta tarde",
+      "fim": "Fim da lista",
+      "vazia": "Nenhuma búfala aqui",
+      "buscaVazia": "Nenhuma búfala com esse brinco ou nome"
+    },
+    "salvos": "{{nome}}: {{litros}} salvos",
+    "desfazerErro": "Não deu para desfazer. Abra a búfala em \"Feitas\" para apagar",
+    "maisItens": {
+      "tanque": "Leite do tanque",
+      "coleta": "Coleta do laticínio"
+    },
+    "laticinioSemNome": "Laticínio"
   }
 }

@@ -2,14 +2,15 @@ import NetInfo from '@react-native-community/netinfo';
 import { apiFetch } from '../lib/apiClient';
 import { execute, queryFirst } from '../database/db';
 import { ENTITY_PK_MAP, ENTITY_API_PK_MAP, SYNC_ENTITY_PATH, getEntityExtras } from '../database/schema';
-import { getPending, markSynced, incrementRetry } from './pendingOperationsService';
+import { getPending, markSynced, incrementRetry, reservarOperacao, liberarOperacoesEmEnvio } from './pendingOperationsService';
+import { normalizarDataHora } from '../utils/lactacaoRegras';
 
 async function isConnected(): Promise<boolean> {
   const state = await NetInfo.fetch();
   return !!(state.isConnected && state.isInternetReachable);
 }
 
-async function upsertBatch(entity: string, records: any[]): Promise<void> {
+export async function upsertBatch(entity: string, records: any[]): Promise<void> {
   const pk = ENTITY_PK_MAP[entity];
 
   for (const record of records) {
@@ -87,11 +88,21 @@ class SyncService {
     }
   }
 
-  private async push(): Promise<void> {
+  async push(): Promise<void> {
+    // sobras de um envio interrompido (app fechado no meio) voltam para a fila
+    await liberarOperacoesEmEnvio();
     const pending = await getPending();
     for (const op of pending) {
+      // reserva a operação; se sumiu da fila (ex.: ordenha apagada antes do envio), pula
+      if ((await reservarOperacao(op.id)) === false) continue;
       try {
-        await apiFetch(op.endpoint, { method: op.method, body: op.payload });
+        try {
+          await apiFetch(op.endpoint, { method: op.method, body: op.payload });
+        } catch (err: any) {
+          // DELETE de algo que o servidor não tem (nunca chegou lá): já está apagado.
+          const ehDelete = op.operation === 'DELETE' || String(op.method).toUpperCase() === 'DELETE';
+          if (!(ehDelete && err?.status === 404)) throw err;
+        }
         await markSynced(op.id);
         const pk = ENTITY_PK_MAP[op.entity];
         if (pk) {
@@ -190,8 +201,9 @@ class SyncService {
         const id = r.id_estoque ?? r.id;
         if (!id) continue;
         const quantidade = parseFloat(r.quantidade ?? '0');
-        // dt_registro pode vir como "2026-05-25 03:00:00+00" — pega só YYYY-MM-DD
-        const dtRegistro = (r.dt_registro ?? r.dtRegistro ?? '').slice(0, 10);
+        // dt_registro pode vir como "2026-05-25 03:00:00+00": guarda o instante inteiro
+        // (normalizado). Cortar em 10 caracteres dava o dia UTC, não o dia local.
+        const dtRegistro = normalizarDataHora(String(r.dt_registro ?? r.dtRegistro ?? ''));
         const createdAt  = r.created_at ?? r.createdAt ?? new Date().toISOString();
 
         await execute(

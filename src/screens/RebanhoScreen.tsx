@@ -405,7 +405,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 12,
-    marginBottom: 40,
+    // Folga no fim da lista: a paginação não fica embaixo do botão + flutuante.
+    marginBottom: 110,
     gap: 8,
   },
   loadingContainer: { 

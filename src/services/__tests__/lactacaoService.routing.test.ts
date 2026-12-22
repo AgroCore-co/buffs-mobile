@@ -9,7 +9,8 @@ jest.mock('../pendingOperationsService');
 
 import { enqueue } from '../pendingOperationsService';
 import { execute } from '../../database/db';
-import { registrarColetaApi, registrarEstoqueApi } from '../lactacaoService';
+import { registrarEstoqueApi } from '../lactacaoService';
+import { registrarColetaApi } from '../coletaService';
 
 const mockEnqueue = enqueue as jest.Mock;
 const mockExecute = execute as jest.Mock;

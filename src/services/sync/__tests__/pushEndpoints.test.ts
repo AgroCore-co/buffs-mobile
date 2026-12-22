@@ -443,3 +443,11 @@ describe('shapeReproducaoCreate — null filtering', () => {
     expect(result.body).not.toHaveProperty('idDoadora');
   });
 });
+
+describe('pushEndpoints — ordenhas DELETE', () => {
+  test('DELETE → DELETE /ordenhas/{id} sem body', () => {
+    expect(resolvePushEndpoint('ordenhas', 'DELETE', { id: 'o1' })).toEqual({
+      endpoint: '/ordenhas/o1', method: 'DELETE',
+    });
+  });
+});

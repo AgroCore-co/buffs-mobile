@@ -1,7 +1,8 @@
 import { formatarDataBR } from "../utils/date";
 import { getEstatisticasLactacao as getEstatisticasLactacaoLocal } from './dashboardService';
 import { queryAll, queryFirst, execute } from "../database/db";
-import { enqueue } from "./pendingOperationsService";
+import { enqueue, removerOperacoesDoRegistro } from "./pendingOperationsService";
+import { diaLocal, normalizarDataHora } from "../utils/lactacaoRegras";
 import uuid from "react-native-uuid";
 
 /* =========================
@@ -218,7 +219,7 @@ export const getIndustriasPorPropriedade = async (propriedadeId: string) => {
    POST / PATCH — offline queue
 ========================= */
 
-export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload) => {
+export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload): Promise<string> => {
   const id = uuid.v4() as string;
   const now = new Date().toISOString();
   const body = {
@@ -233,20 +234,82 @@ export const registrarLactacaoApi = async (payload: LactacaoRegistroPayload) => 
   };
 
   await execute(
-    `INSERT INTO ordenhas (id, propriedadeId, bufaloId, idCicloLactacao, _raw, _synced, updatedAt)
-     VALUES (?, ?, ?, ?, ?, 0, ?)`,
-    [id, body.idPropriedade, body.idBufala, body.idCicloLactacao, JSON.stringify(body), now],
+    `INSERT INTO ordenhas
+       (id, propriedadeId, bufaloId, idCicloLactacao, dtOrdenha, dia, periodo, qtOrdenha, _raw, _synced, updatedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    [
+      id,
+      body.idPropriedade,
+      body.idBufala,
+      body.idCicloLactacao,
+      normalizarDataHora(body.dtOrdenha),
+      diaLocal(body.dtOrdenha),
+      body.periodo,
+      body.qtOrdenha,
+      JSON.stringify(body),
+      now,
+    ],
   );
 
   await enqueue("ordenhas", "CREATE", body);
+  return id;
 };
 
-export const registrarColetaApi = async (payload: ColetaRegistroPayload) => {
-  const id = uuid.v4() as string;
-  await enqueue("retiradas", "CREATE", { ...payload, id });
+/**
+ * Apaga uma ordenha (Desfazer e "Apagar esta ordenha").
+ * A decisão "o CREATE nunca saiu do celular" é tomada por um único
+ * `DELETE ... RETURNING` sobre o CREATE pendente: ou a linha foi removida por nós
+ * (nunca enviada), ou o envio já a tirou da fila. Sem janela entre contar e apagar.
+ */
+export const apagarOrdenha = async (id: string): Promise<void> => {
+  await execute('BEGIN');
+  try {
+    // Só leva o CREATE que ainda não foi reservado pelo envio (SENDING).
+    const removidas = await queryAll<{ id: string }>(
+      `DELETE FROM pending_operations
+       WHERE recordId = ? AND operation = 'CREATE' AND entity = 'ordenhas' AND status <> 'SENDING'
+       RETURNING id`,
+      [id],
+    );
+
+    if (removidas.length > 0) {
+      await removerOperacoesDoRegistro(id);
+      await execute(`DELETE FROM ordenhas WHERE id = ?`, [id]);
+    } else {
+      const now = new Date().toISOString();
+      await execute(
+        `UPDATE ordenhas SET deletedAt = ?, updatedAt = ?, _synced = 0 WHERE id = ?`,
+        [now, now, id],
+      );
+      await enqueue("ordenhas", "DELETE", { id });
+    }
+    await execute('COMMIT');
+  } catch (e) {
+    await execute('ROLLBACK').catch(() => undefined);
+    throw e;
+  }
 };
 
-export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload) => {
+export const getMediaBufala = async (
+  idCiclo: string,
+): Promise<{ media: number | null; qtdOrdenhas: number }> => {
+  const ultimas = await queryFirst<{ media: number | null }>(
+    `SELECT AVG(qtOrdenha) AS media FROM (
+       SELECT qtOrdenha FROM ordenhas
+       WHERE idCicloLactacao = ? AND deletedAt IS NULL AND qtOrdenha IS NOT NULL
+       ORDER BY julianday(dtOrdenha) DESC LIMIT 10
+     )`,
+    [idCiclo],
+  );
+  const total = await queryFirst<{ total: number }>(
+    `SELECT COUNT(*) AS total FROM ordenhas WHERE idCicloLactacao = ? AND deletedAt IS NULL`,
+    [idCiclo],
+  );
+  return { media: ultimas?.media ?? null, qtdOrdenhas: total?.total ?? 0 };
+};
+
+
+export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload): Promise<string> => {
   const id = uuid.v4() as string;
   const now = new Date().toISOString();
   const body = {
@@ -264,12 +327,28 @@ export const registrarEstoqueApi = async (payload: EstoqueRegistroPayload) => {
   );
 
   await enqueue("producao_diaria", "CREATE", body);
+  return id;
+};
+
+/**
+ * Último tanque registrado (por createdAt). O valor substitui o anterior, nunca soma.
+ */
+export const getUltimoTanque = async (
+  propriedadeId: string,
+): Promise<{ id: string; quantidade: number; dtRegistro: string; createdAt: string } | null> => {
+  if (!propriedadeId) return null;
+  return queryFirst<{ id: string; quantidade: number; dtRegistro: string; createdAt: string }>(
+    `SELECT id, quantidade, dtRegistro, createdAt FROM producao_diaria
+     WHERE propriedadeId = ? ORDER BY createdAt DESC, rowid DESC LIMIT 1`,
+    [propriedadeId],
+  );
 };
 
 export const encerrarLactacao = async (idCiclo: string | number) => {
   if (!idCiclo) throw new Error("ID do ciclo é obrigatório.");
 
-  const hoje = new Date().toISOString().split("T")[0];
+  // Dia local do aparelho: depois das 21h o dia em UTC já é o seguinte.
+  const hoje = diaLocal(new Date());
   const now = new Date().toISOString();
 
   const existing = await queryFirst<{ _raw: string }>(
@@ -302,7 +381,7 @@ export const getProducaoDiariaAtual = async (propriedadeId: string) => {
     `SELECT quantidade, dtRegistro FROM producao_diaria WHERE propriedadeId = ? ORDER BY createdAt DESC LIMIT 1`,
     [propriedadeId],
   );
-  const dataRef = row?.dtRegistro?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+  const dataRef = diaLocal(row?.dtRegistro || new Date());
   return { quantidade: row?.quantidade ?? 0, dataAtualizacao: formatarDataBR(dataRef) };
 };
 
@@ -326,13 +405,14 @@ export const getProducaoDiariaHistorico = async (
     `SELECT quantidade, dtRegistro
      FROM producao_diaria
      WHERE propriedadeId = ?
-     ORDER BY dtRegistro ASC
+     ORDER BY julianday(dtRegistro) ASC
      LIMIT ?`,
     [propriedadeId, limit],
   );
 
   return rows.map((r) => {
-    const day = r.dtRegistro?.slice(0, 10) ?? "";
+    // Dia local do registro (um tanque às 22h não pode cair no dia seguinte, o dia UTC).
+    const day = r.dtRegistro ? diaLocal(r.dtRegistro) : "";
     const [, mes, dia] = day.split("-");
     return {
       quantidade: r.quantidade ?? 0,

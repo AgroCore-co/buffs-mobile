@@ -15,7 +15,7 @@ import { Platform, StatusBar, useColorScheme, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 // Layout
@@ -35,11 +35,7 @@ import { NotificacoesScreen } from './src/screens/NotificacoesScreen';
 
 // Icons SVG
 import BuffsLogo from './assets/images/logoBuffs.svg'; 
-import Bufalo from './src/icons/bufalo';
-import Home from './src/icons/home';
-import Lactation from './src/icons/lactation';
-import GlobeIcon from './src/icons/sex';
-import Fance from './src/icons/fance';
+import { IconeCasa, IconeBufalo, IconeLeite, IconeRepro, IconeCerca } from './src/icons/linha';
 import { NfcScannerScreen } from './src/screens/NfcScannerScreen';
 import BuffaloLoader from './src/components/BufaloLoader';
 import { GrupoDetailScreen } from './src/screens/GrupoDetailScreen';
@@ -63,6 +59,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // TabBar principal
 function MainTab() {
   const { t } = useTranslation('nav');
+  // A barra de abas fica acima da área de gestos / botões do Android.
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{ 
@@ -80,12 +78,12 @@ function MainTab() {
 
         // --- BARRA DE ABAS (TAB BAR) ---
         tabBarStyle: {
-          height: Platform.OS === "ios" ? 85 : 70,
-          paddingBottom: Platform.OS === "ios" ? 10 : 5,
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom + 6,
           paddingTop: 5,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           marginBottom: Platform.OS === "ios" ?  2 : 0,
         },
         tabBarIconStyle: {
@@ -104,10 +102,9 @@ function MainTab() {
           headerShown: false,
           tabBarLabel: t('tabs.home'),
           tabBarIcon: ({ focused, color, size }) => (
-            <Home
-              width={focused ? 30 : 20}         // maior quando ativo
-              height={focused ? 30 : 20}        // maior quando ativo
-              stroke={focused ? colors.brand.dark : colors.text.muted} // muda cor
+            <IconeCasa
+              tamanho={focused ? 26 : 22}
+              cor={focused ? colors.text.accent : colors.text.placeholder}
             />
           ),
           headerTitle: () => <BuffsLogo width={80} height={80} />,
@@ -120,10 +117,9 @@ function MainTab() {
           headerShown: false,
           tabBarLabel: t('tabs.herd'),
           tabBarIcon: ({ focused, color, size }) => (
-            <Bufalo
-              width={focused ? 35 : 25}         // maior quando ativo
-              height={focused ? 35 : 25}        // maior quando ativo
-              fill={focused ? colors.brand.dark : colors.text.muted} // muda cor
+            <IconeBufalo
+              tamanho={focused ? 26 : 22}
+              cor={focused ? colors.text.accent : colors.text.placeholder}
             />
           )
         }}/>
@@ -134,10 +130,9 @@ function MainTab() {
           headerShown: false,
           tabBarLabel: t('tabs.lactation'),
           tabBarIcon: ({ focused, color, size }) => (
-            <Lactation
-              width={focused ? 35 : 25}         // maior quando ativo
-              height={focused ? 35 : 25}        // maior quando ativo
-              fill={focused ? colors.brand.dark : colors.text.muted} // muda cor
+            <IconeLeite
+              tamanho={focused ? 26 : 22}
+              cor={focused ? colors.text.accent : colors.text.placeholder}
             />
           )
         }} />
@@ -148,9 +143,9 @@ function MainTab() {
           headerShown: false,
           tabBarLabel: t('tabs.reproduction'),
           tabBarIcon: ({ focused, color, size }) => (
-            <GlobeIcon
-              size={focused ? 25 : 22}         // maior quando ativo
-              fill={focused ? colors.brand.dark : colors.text.muted} // muda cor
+            <IconeRepro
+              tamanho={focused ? 26 : 22}
+              cor={focused ? colors.text.accent : colors.text.placeholder}
             />
           )
         }}/>
@@ -161,9 +156,9 @@ function MainTab() {
           headerShown: false,
           tabBarLabel: t('tabs.paddocks'),
           tabBarIcon: ({ focused, color, size }) => (
-            <Fance
-              size={focused ? 25 : 22}         // maior quando ativo
-              fill={focused ? colors.brand.dark : colors.text.muted} // muda cor
+            <IconeCerca
+              tamanho={focused ? 26 : 22}
+              cor={focused ? colors.text.accent : colors.text.placeholder}
             />
           )
         }}/>
